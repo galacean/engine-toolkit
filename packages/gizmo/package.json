@@ -25,7 +25,7 @@
     "types/**/*"
   ],
   "peerDependencies": {
-    "@galacean/engine": ">=2.0.0-alpha.57",
+    "@galacean/engine": ">=2.0.0-alpha.61",
     "@galacean/engine-ui": ">=2.0.0-0"
   },
   "dependencies": {
