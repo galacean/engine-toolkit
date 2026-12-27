@@ -81,7 +81,8 @@ export class ControlPointer implements IControlInput {
         const pointer1 = pointers[0];
         const pointer2 = pointers[1];
         const curDistance = Vector2.distance(pointer1.position, pointer2.position);
-        if (this._lastUsefulFrameIndex === frameIndex - 1) {
+        // A new finger can replace another between frames without changing the pointer count.
+        if (this._lastUsefulFrameIndex === frameIndex - 1 && !control.input.isPointerDown(PointerButton.Primary)) {
           outDelta.set(0, this._distanceOfPointers - curDistance, 0);
         } else {
           outDelta.set(0, 0, 0);
