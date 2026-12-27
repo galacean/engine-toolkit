@@ -9,9 +9,13 @@ Assign an uploaded, indexed triangle mesh to `SketchRenderer.targetMesh`. When t
 reads the GPU buffers and packs the vertex attributes in shader order. You can release the mesh's CPU data after upload.
 Wireframe uses each triangle submesh's `start` and `count` in draw order. The direction lines use all vertices.
 
-For a skinned mesh, also set `sketch.skin = renderer.skin` and
-`sketch.worldMatrix = (renderer.skin.rootBone ?? renderer.entity).transform.worldMatrix`.
-The sketch follows the pose without re-uploading the mesh each frame.
+For a static mesh, keep `mesh.bounds` large enough to enclose the vertices. The sketch uses its entity's transform
+by default. If the target is on another entity, set `sketch.worldMatrix = renderer.entity.transform.worldMatrix`
+and repeat this assignment when the target moves to refresh its transform.
+
+For a skinned mesh, set `sketch.skin = renderer.skin`. With a root bone, the sketch follows the root automatically.
+Copy `sketch.localBounds = renderer.localBounds` when binding the target or changing its bounds. This box must
+cover the pose in root-bone space. Without a root bone, attach the sketch to the renderer's entity.
 
 Custom shaders that use the sketch texture should check the `SKETCH_HAS_*` macros in
 [GeometryTextureVert.glsl](src/material/GeometryTextureVert.glsl) for optional attributes.

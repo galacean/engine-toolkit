@@ -26,7 +26,6 @@ describe("SketchRenderer", () => {
     camera = root.createChild().addComponent(Camera);
     camera.entity.transform.setPosition(0, 0, 6);
     sketch = root.addComponent(SketchRenderer);
-    sketch.worldMatrix = root.transform.worldMatrix;
     sketch.scale = 0.5;
     gl = canvas.getContext("webgl2");
   });
@@ -88,6 +87,25 @@ describe("SketchRenderer", () => {
     expectLine(SketchMode.BiTangent);
   });
 
+  it("keeps partial sketches visible as the target and its external matrix change", () => {
+    camera.isOrthographic = true;
+    camera.orthographicSize = 1;
+    camera.entity.transform.setPosition(2.875, 0, 6);
+    const world = new Matrix();
+    world.elements[0] = 0.5;
+    world.elements[12] = 4;
+    sketch.worldMatrix = world;
+    sketch.targetMesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 1, 1);
+    expectLine(SketchMode.Wireframe);
+
+    // Only the tip of the left-facing normal reaches the right edge of the view (x = 3.875).
+    world.elements[12] = 4.5;
+    expectLine(SketchMode.Normal);
+    expect(sketch.bounds.min.x).to.equal(4.25);
+    sketch.targetMesh = PrimitiveMesh.createCuboid(sketch.engine, 4, 1, 1);
+    expectLine(SketchMode.Wireframe);
+  });
+
   it("moves the wireframe and rotates the sketch directions with the weighted joint", () => {
     camera.isOrthographic = true;
     camera.orthographicSize = 1;
@@ -102,16 +120,21 @@ describe("SketchRenderer", () => {
     mesh.addSubMesh(0, 3);
     mesh.uploadData(true);
 
-    const bone = sketch.entity.createChild();
+    const rootBone = sketch.entity.createChild();
+    const bone = rootBone.createChild();
     const skin = new Skin("sketch");
-    skin.rootBone = sketch.entity;
-    skin.bones = [bone, sketch.entity];
+    skin.rootBone = rootBone;
+    skin.bones = [bone, rootBone];
     skin.inverseBindMatrices = [new Matrix(), new Matrix()];
     sketch.targetMesh = mesh;
     sketch.skin = skin;
 
-    // The origin moves to pixel (48, 32). A quarter turn sends +X to +Y and +Y to -X.
-    bone.transform.setPosition(0.5, 0, 0);
+    // Keep the root outside the view and the weighted joint at pixel (48, 32).
+    rootBone.transform.setPosition(4, 0, 0);
+    camera.entity.transform.setPosition(6, 0, 6);
+    sketch.localBounds.min.set(2, 0, -0.25);
+    sketch.localBounds.max.set(3, 0.25, 0);
+    bone.transform.setPosition(2.5, 0, 0);
     bone.transform.setRotation(0, 0, 90);
     expectLine(SketchMode.Wireframe, 44, 32, 4);
     expectLine(SketchMode.Tangent, 48, 44, 4);

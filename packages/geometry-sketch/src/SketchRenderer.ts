@@ -1,4 +1,5 @@
 import {
+  BoundingBox,
   Buffer,
   Entity,
   IndexFormat,
@@ -68,6 +69,24 @@ export class SketchRenderer extends SkinnedMeshRenderer {
 
   private readonly _triangleSubMesh = new SubMesh();
   private readonly _lineSubMesh = new SubMesh(0, 0, MeshTopology.Lines);
+
+  override get bounds(): BoundingBox {
+    if (!this._targetMesh) return super.bounds;
+
+    // The empty draw mesh has no bounds. The target bounds and external matrix can change in place.
+    const local = this.skin?.rootBone ? this.localBounds : this._targetMesh.bounds;
+    const bounds = this._bounds;
+    BoundingBox.transform(local, this._getWorldMatrix(), bounds);
+
+    // TBN.shader extends each direction line in world space.
+    if (this._showState.includes(true, SketchMode.Normal)) {
+      const length = Math.abs(this.scale);
+      const { min, max } = bounds;
+      min.set(min.x - length, min.y - length, min.z - length);
+      max.set(max.x + length, max.y + length, max.z + length);
+    }
+    return bounds;
+  }
 
   /**
    * Line scale
@@ -207,13 +226,18 @@ export class SketchRenderer extends SkinnedMeshRenderer {
 
   override update(deltaTime: number) {
     super.update(deltaTime);
-    const worldMatrix = this._worldMatrix;
-    if (worldMatrix) {
-      const worldNormalMatrix = this._worldNormalMatrix;
-      Matrix.invert(worldMatrix, worldNormalMatrix);
-      worldNormalMatrix.transpose();
-      this.shaderData.setMatrix(SketchRenderer._worldNormalProp, worldNormalMatrix);
-    }
+    const worldMatrix = this._getWorldMatrix();
+    if (!this._worldMatrix) this.shaderData.setMatrix(SketchRenderer._worldMatrixProp, worldMatrix);
+    const worldNormalMatrix = this._worldNormalMatrix;
+    Matrix.invert(worldMatrix, worldNormalMatrix);
+    worldNormalMatrix.transpose();
+    this.shaderData.setMatrix(SketchRenderer._worldNormalProp, worldNormalMatrix);
+  }
+
+  private _getWorldMatrix(): Matrix {
+    // Reading the transform refreshes a lazily updated matrix even when we already hold its reference.
+    const worldMatrix = (this.skin?.rootBone ?? this.entity).transform.worldMatrix;
+    return this._worldMatrix ?? worldMatrix;
   }
 
   private _readBuffer(buffer: Buffer): ArrayBufferLike {
