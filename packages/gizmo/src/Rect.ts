@@ -936,7 +936,7 @@ export class RectControl extends GizmoComponent {
     // Invisible Renderer (for pick)
     const pickRenderer = entity.addComponent(MeshRenderer);
     pickRenderer.priority = 3 + this._startPriority;
-    const pickMesh = PrimitiveMesh.createCylinder(engine, 0.2, 0.2, 1);
+    const pickMesh = PrimitiveMesh.createCylinder(engine, 0.2, 1);
     pickRenderer.mesh = pickMesh;
     pickRenderer.setMaterial(Utils.invisibleMaterialRect);
     return entity;

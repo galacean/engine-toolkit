@@ -83,6 +83,7 @@ const shaderPlugins = pkgs
         input: path.join(p.location, "src"),
         output: path.join(p.location, "compiledShaders"),
         clean: true,
+        platformTarget: 1, // GLSL ES 3.00 in shader-compiler alpha.33
         emitIndex: true
       }
     })

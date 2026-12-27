@@ -174,7 +174,7 @@ export class SkeletonViewer extends Script {
       const renderer = entity.addComponent(MeshRenderer);
       renderer.receiveShadows = false;
       renderer.castShadows = false;
-      renderer.mesh = PrimitiveMesh.createSphere(this.engine, this.ballSize, 16);
+      renderer.mesh = PrimitiveMesh.createSphere(this.engine, this.ballSize);
       renderer.setMaterial(this._material);
       renderer.priority = 1;
 

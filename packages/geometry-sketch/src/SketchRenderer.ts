@@ -212,13 +212,14 @@ export class SketchRenderer extends SkinnedMeshRenderer {
 
     //@ts-ignore
     const indexFormat = <IndexFormat>value._indicesFormat;
+    const format = TextureFormat.R32G32B32A32_SFloat;
     let triangleCount = 0;
     switch (indexFormat) {
       case IndexFormat.UInt8: {
         triangleCount = byteLength / 3;
         const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
         const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
-        this._indicesTexture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32, false);
+        this._indicesTexture = new Texture2D(this.engine, width, height, format, false, false);
 
         const floatBuffer = new Float32Array(width * height * 4);
         for (let i = 0; i < triangleCount; i++) {
@@ -239,7 +240,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
         triangleCount = byteLength / 6;
         const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
         const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
-        this._indicesTexture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32, false);
+        this._indicesTexture = new Texture2D(this.engine, width, height, format, false, false);
 
         const floatBuffer = new Float32Array(width * height * 4);
         for (let i = 0; i < triangleCount; i++) {
@@ -260,7 +261,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
         triangleCount = byteLength / 12;
         const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
         const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
-        this._indicesTexture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32, false);
+        this._indicesTexture = new Texture2D(this.engine, width, height, format, false, false);
 
         const floatBuffer = new Float32Array(width * height * 4);
         for (let i = 0; i < triangleCount; i++) {
@@ -325,7 +326,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
   }
 
   private _createVerticesTexture(vertexBuffer: ArrayBufferView, width: number, height: number) {
-    this._verticesTexture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32, false);
+    this._verticesTexture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32_SFloat, false, false);
     this._verticesTexture.filterMode = TextureFilterMode.Point;
     this._verticesTexture.setPixelBuffer(vertexBuffer);
 
