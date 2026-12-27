@@ -1,53 +1,122 @@
-import { Camera, PrimitiveMesh, Texture2D, WebGLEngine } from "@galacean/engine";
+import {
+  Camera,
+  Matrix,
+  ModelMesh,
+  PrimitiveMesh,
+  Skin,
+  Texture2D,
+  Vector3,
+  Vector4,
+  VertexAttribute,
+  WebGLEngine
+} from "@galacean/engine";
 import { SketchMode, SketchRenderer } from "@galacean/engine-toolkit-geometry-sketch";
 import { expect } from "chai";
 
-it("packs split vertex buffers in shader order and renders all sketch modes", async () => {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
-  const engine = await WebGLEngine.create({ canvas });
-  try {
+describe("SketchRenderer", () => {
+  let sketch: SketchRenderer;
+  let camera: Camera;
+  let gl: WebGL2RenderingContext;
+
+  beforeEach(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const engine = await WebGLEngine.create({ canvas });
     const root = engine.sceneManager.activeScene.createRootEntity();
-    const camera = root.createChild();
-    camera.transform.setPosition(0, 0, 6);
-    camera.addComponent(Camera);
-    const sketch = root.addComponent(SketchRenderer);
-    const mesh = PrimitiveMesh.createCuboid(engine, 1, 2, 3, { keepMeshData: true });
+    camera = root.createChild().addComponent(Camera);
+    camera.entity.transform.setPosition(0, 0, 6);
+    sketch = root.addComponent(SketchRenderer);
+    sketch.worldMatrix = root.transform.worldMatrix;
+    sketch.scale = 0.5;
+    gl = canvas.getContext("webgl2");
+  });
+
+  afterEach(() => sketch.engine.destroy());
+
+  function expectLine(mode: SketchMode, x = 32, y = 32, size = 64) {
+    const materials = [
+      sketch.wireframeMaterial,
+      sketch.normalMaterial,
+      sketch.tangentMaterial,
+      sketch.biTangentMaterial
+    ];
+    sketch.setSketchMode(mode, true);
+    expect(sketch.getMaterial(mode)).to.equal(materials[mode]);
+    sketch.engine.update();
+    const pixels = new Uint8Array(size * size * 4);
+    gl.readPixels(x - size / 2, y - size / 2, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    expect(gl.getError()).to.equal(gl.NO_ERROR);
+    expect(new Set(new Uint32Array(pixels.buffer)).size, SketchMode[mode]).to.be.greaterThan(1);
+    sketch.setSketchMode(mode, false);
+  }
+
+  it("reads GPU copies even when the vertex buffer has a CPU cache", () => {
+    const mesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 2, 3, { keepMeshData: true });
+    const { bindingIndex, offset } = mesh.getVertexElement(VertexAttribute.Position);
+    const { buffer, stride } = mesh.vertexBufferBindings[bindingIndex];
+    expect(buffer.readable).to.equal(true);
+    // Replace only vertex 1's position with vertex 0's, leaving its other attributes intact.
+    buffer.copyFromBuffer(buffer, offset, offset + stride, 12);
+    sketch.targetMesh = mesh;
+
     const expected = new Float32Array(12);
-    mesh.getPositions()[1].copyToArray(expected);
+    mesh.getPositions()[0].copyToArray(expected);
     mesh.getNormals()[1].copyToArray(expected, 3);
     mesh.getTangents()[1].copyToArray(expected, 6);
     mesh.getUVs()[1].copyToArray(expected, 10);
-    const triangle = Array.from(mesh.getIndices().slice(0, 3));
+    const vertex = new Float32Array(12);
+    (sketch.shaderData.getTexture("u_verticesSampler") as Texture2D).getPixelBuffer(3, 0, 3, 1, vertex);
+    expect(vertex).to.deep.equal(expected);
+  });
+
+  it("packs disjoint triangles in draw order and renders all modes after CPU data release", () => {
+    const mesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 2, 3, { keepMeshData: true });
+    const triangles = mesh.getIndices();
+    mesh.clearSubMesh();
+    mesh.addSubMesh(24, 3);
+    mesh.addSubMesh(6, 3);
+    mesh.uploadData(true);
+    sketch.targetMesh = mesh;
+
+    const indices = new Float32Array(8);
+    (sketch.shaderData.getTexture("u_indicesSampler") as Texture2D).getPixelBuffer(0, 0, 2, 1, indices);
+    expect(Array.from(indices)).to.deep.equal([...triangles.slice(24, 27), 0, ...triangles.slice(6, 9), 0]);
+    expect(sketch.mesh.subMeshes[0].count).to.equal(6);
+    expectLine(SketchMode.Wireframe);
+    expectLine(SketchMode.Normal);
+    expectLine(SketchMode.Tangent);
+    expectLine(SketchMode.BiTangent);
+  });
+
+  it("moves the wireframe and rotates the sketch directions with the weighted joint", () => {
+    camera.isOrthographic = true;
+    camera.orthographicSize = 1;
+    const mesh = new ModelMesh(sketch.engine);
+    const points = [new Vector3(), new Vector3(0.25, 0, 0), new Vector3(0, 0.25, 0)];
+    mesh.setPositions(points);
+    mesh.setNormals(points.map(() => new Vector3(0, 0, 1)));
+    mesh.setTangents(points.map(() => new Vector4(1, 0, 0, 1)));
+    mesh.setBoneIndices(points.map(() => new Vector4(1, 0, 0, 0)));
+    mesh.setBoneWeights(points.map(() => new Vector4(0, 1, 0, 0)));
+    mesh.setIndices(new Uint16Array([0, 1, 2]));
+    mesh.addSubMesh(0, 3);
     mesh.uploadData(true);
 
+    const bone = sketch.entity.createChild();
+    const skin = new Skin("sketch");
+    skin.rootBone = sketch.entity;
+    skin.bones = [bone, sketch.entity];
+    skin.inverseBindMatrices = [new Matrix(), new Matrix()];
     sketch.targetMesh = mesh;
-    const vertex = new Float32Array(12);
-    const indices = new Float32Array(4);
-    (sketch.shaderData.getTexture("u_verticesSampler") as Texture2D).getPixelBuffer(3, 0, 3, 1, vertex);
-    (sketch.shaderData.getTexture("u_indicesSampler") as Texture2D).getPixelBuffer(0, 0, 1, 1, indices);
-    expect(vertex).to.deep.equal(expected);
-    expect(Array.from(indices)).to.deep.equal([...triangle, 0]);
+    sketch.skin = skin;
 
-    sketch.worldMatrix = root.transform.worldMatrix;
-    sketch.scale = 0.5;
-    const gl = canvas.getContext("webgl2");
-    const pixels = new Uint8Array(canvas.width * canvas.height * 4);
-    for (const [mode, material] of [
-      [SketchMode.Wireframe, sketch.wireframeMaterial],
-      [SketchMode.Normal, sketch.normalMaterial],
-      [SketchMode.Tangent, sketch.tangentMaterial],
-      [SketchMode.BiTangent, sketch.biTangentMaterial]
-    ] as const) {
-      sketch.setSketchMode(mode, true);
-      expect(sketch.getMaterial(mode)).to.equal(material);
-      engine.update();
-      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      expect(gl.getError()).to.equal(gl.NO_ERROR);
-      expect(new Set(new Uint32Array(pixels.buffer)).size, SketchMode[mode]).to.be.greaterThan(1);
-      sketch.setSketchMode(mode, false);
-    }
-  } finally {
-    engine.destroy();
-  }
+    // The origin moves to pixel (48, 32). A quarter turn sends +X to +Y and +Y to -X.
+    bone.transform.setPosition(0.5, 0, 0);
+    bone.transform.setRotation(0, 0, 90);
+    expectLine(SketchMode.Wireframe, 44, 32, 4);
+    expectLine(SketchMode.Tangent, 48, 44, 4);
+    expectLine(SketchMode.BiTangent, 36, 32, 4);
+    bone.transform.setRotation(0, 90, 0);
+    expectLine(SketchMode.Normal, 56, 32, 4);
+  });
 });

@@ -5,8 +5,14 @@ the vertex shader into a parallel computing core that processes grid data, there
 that of a geometry shader. Special shaders for drawing mesh auxiliary views such as **normals, tangents, and wireframes
 are provided in the repository**, and other geometry drawing shaders that rely on mesh data can also be easily extended.
 
-Assign an uploaded, indexed triangle mesh to `SketchRenderer.targetMesh`. The renderer reads each vertex attribute
-from its buffer binding and packs it in shader order. You can release the mesh's CPU data after upload.
+Assign an uploaded, indexed triangle mesh to `SketchRenderer.targetMesh`. When the target changes, the renderer
+reads the GPU buffers and packs the vertex attributes in shader order. You can release the mesh's CPU data after upload.
+Wireframe uses each triangle submesh's `start` and `count` in draw order. The direction lines use all vertices.
+
+For a skinned mesh, also set `sketch.skin = renderer.skin` and
+`sketch.worldMatrix = (renderer.skin.rootBone ?? renderer.entity).transform.worldMatrix`.
+The sketch follows the pose without re-uploading the mesh each frame.
+
 Custom shaders that use the sketch texture should check the `SKETCH_HAS_*` macros in
 [GeometryTextureVert.glsl](src/material/GeometryTextureVert.glsl) for optional attributes.
 

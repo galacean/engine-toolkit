@@ -100,8 +100,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
       this._uploadVerticesBuffer(value);
       this._uploadIndicesBuffer(value);
 
-      this._updateTriangleSubMesh(value);
-      this._updateLineSubMesh(value);
+      this._lineSubMesh.count = value.vertexCount * 2;
       for (let i = 0; i < 4; i++) {
         this.setSketchMode(i, this._showState[i]);
       }
@@ -218,7 +217,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
   }
 
   private _readBuffer(buffer: Buffer): ArrayBufferLike {
-    if (buffer.readable) return buffer.data.buffer;
+    // GPU copies can change a readable buffer without updating its CPU cache.
     const bytes = new Uint8Array(buffer.byteLength);
     buffer.getData(bytes);
     return bytes.buffer;
@@ -236,13 +235,20 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     const IndexArray =
       format === IndexFormat.UInt8 ? Uint8Array : format === IndexFormat.UInt16 ? Uint16Array : Uint32Array;
     const indices = new IndexArray(this._readBuffer(buffer));
-    const triangleCount = indices.length / 3;
-    const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
-    const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
+    const ranges = mesh.subMeshes.filter((range) => range.topology === MeshTopology.Triangles);
+    const triangleCount = ranges.reduce((sum, range) => sum + Math.floor(range.count / 3), 0);
+    this._triangleSubMesh.count = triangleCount * 3;
+
+    const width = Math.max(1, Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS));
+    const height = Math.max(1, Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS));
     const pixels = new Float32Array(width * height * 4);
-    for (let i = 0; i < triangleCount; i++) {
-      for (let j = 0; j < 3; j++) {
-        pixels[i * 4 + j] = indices[i * 3 + j];
+    let dst = 0;
+    for (const { start, count } of ranges) {
+      for (let i = start; i + 2 < start + count; i += 3) {
+        pixels[dst] = indices[i];
+        pixels[dst + 1] = indices[i + 1];
+        pixels[dst + 2] = indices[i + 2];
+        dst += 4;
       }
     }
 
@@ -298,20 +304,6 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     this.shaderData.setTexture(SketchRenderer._verticesSamplerProp, this._verticesTexture);
     this.shaderData.setFloat(SketchRenderer._verticesTextureWidthProp, width);
     this.shaderData.setFloat(SketchRenderer._verticesTextureHeightProp, height);
-  }
-
-  private _updateLineSubMesh(mesh: ModelMesh) {
-    this._lineSubMesh.count = mesh.vertexCount * 2;
-  }
-
-  private _updateTriangleSubMesh(mesh: ModelMesh) {
-    let triangleCount = 0;
-    const subMeshes = mesh.subMeshes;
-    for (let i = 0; i < subMeshes.length; i++) {
-      const subMesh = subMeshes[i];
-      triangleCount += subMesh.count;
-    }
-    this._triangleSubMesh.count = triangleCount;
   }
 
   private _destroy() {
