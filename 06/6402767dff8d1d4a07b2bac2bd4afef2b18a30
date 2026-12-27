@@ -1,0 +1,40 @@
+packages/geometry-sketch/src/SketchRenderer.ts
+  s_f149fb5636aedb::t_f1eb195af685a2 103,220,238-243,245-251
+tests/src/SketchRenderer.test.ts
+  s_f149fb5636aedb::t_92b90f81dc88f5 1-12,16-24,26-61,63,70,72-119
+  s_f149fb5636aedb::t_c30b4382417134 120-121
+packages/geometry-sketch/src/material/SketchVertex.glsl
+  s_f149fb5636aedb::t_a6cbadef7b25ad 1-14
+packages/geometry-sketch/README.md
+  s_f149fb5636aedb::t_c2ae2a96b23516 8-15,73
+packages/geometry-sketch/src/material/TBN.shader
+  s_f149fb5636aedb::t_a6cbadef7b25ad 18,20,23-34
+packages/geometry-sketch/src/material/Wireframe.shader
+  s_f149fb5636aedb::t_a6cbadef7b25ad 34,45
+packages/geometry-sketch/compiledShaders/material/TBN.shaderc
+  s_f149fb5636aedb::t_38d7343721f526 1
+packages/geometry-sketch/compiledShaders/material/Wireframe.shaderc
+  s_f149fb5636aedb::t_a78961924f7cbd 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "066402767dff8d1d4a07b2bac2bd4afef2b18a30",
+  "prompts": {},
+  "sessions": {
+    "s_f149fb5636aedb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26ffb-dc2d-7a73-9e9a-e75f19a6fef5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "詹应威 <zhanyingwei@U-Y35FJPVH-2230.local>"
+    }
+  },
+  "trace_turns": {
+    "t_92b90f81dc88f5": 121,
+    "t_a6cbadef7b25ad": 121,
+    "t_c2ae2a96b23516": 121,
+    "t_f1eb195af685a2": 121
+  }
+}
