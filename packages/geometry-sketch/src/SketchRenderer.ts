@@ -1,18 +1,17 @@
 import {
+  Buffer,
   Entity,
-  IndexBufferBinding,
   IndexFormat,
   Matrix,
   MeshTopology,
   ModelMesh,
-  ShaderMacro,
   ShaderProperty,
   SkinnedMeshRenderer,
   SubMesh,
   Texture2D,
   TextureFilterMode,
   TextureFormat,
-  VertexBufferBinding,
+  VertexAttribute,
   VertexElement
 } from "@galacean/engine";
 import { SketchMode } from "./SketchMode";
@@ -22,11 +21,26 @@ import { BiTangentMaterial, NormalMaterial, TangentMaterial, WireframeMaterial }
  * Sketch Renderer
  */
 export class SketchRenderer extends SkinnedMeshRenderer {
-  private static _weightMacro = ShaderMacro.getByName("RENDERER_HAS_WEIGHT");
-  private static _jointMacro = ShaderMacro.getByName("RENDERER_HAS_JOINT");
+  private static readonly _MAX_TEXTURE_ROWS = 512;
 
-  private static _MAX_TEXTURE_ROWS = 512;
-  private static _jointIndexBegin = -1;
+  // GeometryTextureVert.glsl reads these fields in order. MeshRenderer derives RENDERER_HAS_* from
+  // the empty draw mesh, so the texture layout needs its own macros.
+  private static readonly _attributes: [VertexAttribute, number, string?][] = [
+    [VertexAttribute.Position, 3],
+    [VertexAttribute.Normal, 3, "SKETCH_HAS_NORMAL"],
+    [VertexAttribute.Color, 4, "SKETCH_HAS_VERTEXCOLOR"],
+    [VertexAttribute.BoneWeight, 4, "SKETCH_HAS_WEIGHT"],
+    [VertexAttribute.BoneIndex, 4, "SKETCH_HAS_JOINT"],
+    [VertexAttribute.Tangent, 4, "SKETCH_HAS_TANGENT"],
+    [VertexAttribute.UV, 2, "SKETCH_HAS_UV"],
+    [VertexAttribute.UV1, 2],
+    [VertexAttribute.UV2, 2],
+    [VertexAttribute.UV3, 2],
+    [VertexAttribute.UV4, 2],
+    [VertexAttribute.UV5, 2],
+    [VertexAttribute.UV6, 2],
+    [VertexAttribute.UV7, 2]
+  ];
 
   private static _verticesSamplerProp = ShaderProperty.getByName("u_verticesSampler");
   private static _verticesTextureHeightProp = ShaderProperty.getByName("u_verticesTextureHeight");
@@ -112,14 +126,14 @@ export class SketchRenderer extends SkinnedMeshRenderer {
    * Material for tangent shading
    */
   get tangentMaterial(): TangentMaterial {
-    return this._normalMaterial;
+    return this._tangentMaterial;
   }
 
   /**
    * Material for biTangent shading
    */
   get biTangentMaterial(): BiTangentMaterial {
-    return this._normalMaterial;
+    return this._biTangentMaterial;
   }
 
   constructor(entity: Entity) {
@@ -203,217 +217,87 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     }
   }
 
-  private _uploadIndicesBuffer(value: ModelMesh) {
-    //@ts-ignore
-    const indexBuffer = (<IndexBufferBinding>value._indexBufferBinding).buffer;
-    const byteLength = indexBuffer.byteLength;
-    const buffer = new Uint8Array(byteLength);
-    indexBuffer.getData(buffer);
-
-    //@ts-ignore
-    const indexFormat = <IndexFormat>value._indicesFormat;
-    const format = TextureFormat.R32G32B32A32_SFloat;
-    let triangleCount = 0;
-    switch (indexFormat) {
-      case IndexFormat.UInt8: {
-        triangleCount = byteLength / 3;
-        const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
-        const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
-        this._indicesTexture = new Texture2D(this.engine, width, height, format, false, false);
-
-        const floatBuffer = new Float32Array(width * height * 4);
-        for (let i = 0; i < triangleCount; i++) {
-          for (let j = 0; j < 3; j++) {
-            floatBuffer[i * 4 + j] = buffer[i * 3 + j];
-          }
-          floatBuffer[i * 4 + 3] = 0;
-        }
-        this._indicesTexture.setPixelBuffer(floatBuffer);
-        this.shaderData.setTexture(SketchRenderer._indicesSamplerProp, this._indicesTexture);
-        this.shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, width);
-        this.shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, height);
-        break;
-      }
-      case IndexFormat.UInt16: {
-        const uint16Buffer = new Uint16Array(buffer.buffer);
-
-        triangleCount = byteLength / 6;
-        const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
-        const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
-        this._indicesTexture = new Texture2D(this.engine, width, height, format, false, false);
-
-        const floatBuffer = new Float32Array(width * height * 4);
-        for (let i = 0; i < triangleCount; i++) {
-          for (let j = 0; j < 3; j++) {
-            floatBuffer[i * 4 + j] = uint16Buffer[i * 3 + j];
-          }
-          floatBuffer[i * 4 + 3] = 0;
-        }
-        this._indicesTexture.setPixelBuffer(floatBuffer);
-        this.shaderData.setTexture(SketchRenderer._indicesSamplerProp, this._indicesTexture);
-        this.shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, width);
-        this.shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, height);
-        break;
-      }
-      case IndexFormat.UInt32: {
-        const uint32Buffer = new Uint32Array(buffer.buffer);
-
-        triangleCount = byteLength / 12;
-        const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
-        const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
-        this._indicesTexture = new Texture2D(this.engine, width, height, format, false, false);
-
-        const floatBuffer = new Float32Array(width * height * 4);
-        for (let i = 0; i < triangleCount; i++) {
-          for (let j = 0; j < 3; j++) {
-            floatBuffer[i * 4 + j] = uint32Buffer[i * 3 + j];
-          }
-          floatBuffer[i * 4 + 3] = 0;
-        }
-        this._indicesTexture.setPixelBuffer(floatBuffer);
-        this.shaderData.setTexture(SketchRenderer._indicesSamplerProp, this._indicesTexture);
-        this.shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, width);
-        this.shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, height);
-        break;
-      }
-    }
-    this._indicesTexture.filterMode = TextureFilterMode.Point;
+  private _readBuffer(buffer: Buffer): ArrayBufferLike {
+    if (buffer.readable) return buffer.data.buffer;
+    const bytes = new Uint8Array(buffer.byteLength);
+    buffer.getData(bytes);
+    return bytes.buffer;
   }
 
-  private _uploadVerticesBuffer(value: ModelMesh) {
-    //@ts-ignore
-    const vertexBufferBinding = <VertexBufferBinding>value._vertexBufferBindings[0];
-    const vertexCount = value.vertexCount;
-    const elementCount = this._updateMeshElement(value);
-    const jointIndexBegin = SketchRenderer._jointIndexBegin;
-    let newElementCount = elementCount;
-    if (jointIndexBegin !== -1) {
-      newElementCount += 3;
+  private _createDataTexture(width: number, height: number, pixels: Float32Array): Texture2D {
+    const texture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32_SFloat, false, false);
+    texture.filterMode = TextureFilterMode.Point;
+    texture.setPixelBuffer(pixels);
+    return texture;
+  }
+
+  private _uploadIndicesBuffer(mesh: ModelMesh) {
+    const { buffer, format } = mesh._primitive.indexBufferBinding;
+    const IndexArray =
+      format === IndexFormat.UInt8 ? Uint8Array : format === IndexFormat.UInt16 ? Uint16Array : Uint32Array;
+    const indices = new IndexArray(this._readBuffer(buffer));
+    const triangleCount = indices.length / 3;
+    const width = Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS);
+    const height = Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS);
+    const pixels = new Float32Array(width * height * 4);
+    for (let i = 0; i < triangleCount; i++) {
+      for (let j = 0; j < 3; j++) {
+        pixels[i * 4 + j] = indices[i * 3 + j];
+      }
     }
 
-    const buffer = new Float32Array(elementCount * vertexCount);
-    vertexBufferBinding.buffer.getData(buffer);
-    const uint8Buffer = new Uint8Array(buffer.buffer);
+    this._indicesTexture = this._createDataTexture(width, height, pixels);
+    this.shaderData.setTexture(SketchRenderer._indicesSamplerProp, this._indicesTexture);
+    this.shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, width);
+    this.shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, height);
+  }
 
-    const alignElementCount = Math.ceil(newElementCount / 4) * 4;
-    this.shaderData.enableMacro("ELEMENT_COUNT", (alignElementCount / 4).toString());
+  private _uploadVerticesBuffer(mesh: ModelMesh) {
+    const { vertexCount, vertexBufferBindings } = mesh;
+    const elements: [VertexElement, number][] = [];
+    let componentCount = 0;
+    for (const [attribute, components, macro] of SketchRenderer._attributes) {
+      const element = mesh.getVertexElement(attribute);
+      if (element) {
+        if (macro) this.shaderData.enableMacro(macro);
+        elements.push([element, components]);
+        componentCount += components;
+      } else if (macro) {
+        this.shaderData.disableMacro(macro);
+      }
+    }
 
-    const width = Math.min(vertexCount, SketchRenderer._MAX_TEXTURE_ROWS) * alignElementCount;
+    const texels = Math.ceil(componentCount / 4);
+    const width = Math.min(vertexCount, SketchRenderer._MAX_TEXTURE_ROWS) * texels;
     const height = Math.ceil(vertexCount / SketchRenderer._MAX_TEXTURE_ROWS);
-    const alignBuffer = new Float32Array(width * height);
-
-    for (let i = 0; i < vertexCount; i++) {
-      for (let j = 0; j < newElementCount; j++) {
-        if (jointIndexBegin !== -1 && j === jointIndexBegin) {
-          alignBuffer[i * alignElementCount + j] = uint8Buffer[i * elementCount * 4 + jointIndexBegin * 4];
-        } else if (jointIndexBegin !== -1 && j === jointIndexBegin + 1) {
-          alignBuffer[i * alignElementCount + j] = uint8Buffer[i * elementCount * 4 + jointIndexBegin * 4 + 1];
-        } else if (jointIndexBegin !== -1 && j === jointIndexBegin + 2) {
-          alignBuffer[i * alignElementCount + j] = uint8Buffer[i * elementCount * 4 + jointIndexBegin * 4 + 2];
-        } else if (jointIndexBegin !== -1 && j === jointIndexBegin + 3) {
-          alignBuffer[i * alignElementCount + j] = uint8Buffer[i * elementCount * 4 + jointIndexBegin * 4 + 3];
-        } else {
-          if (jointIndexBegin !== -1 && j > jointIndexBegin + 3) {
-            alignBuffer[i * alignElementCount + j] = buffer[i * elementCount + j - 3];
-          } else {
-            alignBuffer[i * alignElementCount + j] = buffer[i * elementCount + j];
-          }
+    const pixels = new Float32Array(width * height * 4);
+    const buffers: ArrayBufferLike[] = [];
+    let dstOffset = 0;
+    for (const [element, components] of elements) {
+      const { bindingIndex, offset, _formatMetaInfo } = element;
+      const { buffer, stride } = vertexBufferBindings[bindingIndex];
+      const source = (buffers[bindingIndex] ??= this._readBuffer(buffer));
+      const { type, size, normalized, normalizedScaleFactor } = _formatMetaInfo;
+      const data = mesh._getVertexTypedArray(source, type);
+      const count = Math.min(size, components);
+      for (let i = 0; i < vertexCount; i++) {
+        const src = (offset + i * stride) / data.BYTES_PER_ELEMENT;
+        const dst = dstOffset + i * texels * 4;
+        for (let j = 0; j < count; j++) {
+          const value = data[src + j];
+          pixels[dst + j] = normalized ? Math.max(-1, value * normalizedScaleFactor) : value;
         }
+        // Match WebGL's default fourth component for a shorter input vector.
+        if (components === 4 && size < 4) pixels[dst + 3] = 1;
       }
+      dstOffset += components;
     }
-    this._createVerticesTexture(alignBuffer, width / 4, height);
-    SketchRenderer._jointIndexBegin = -1;
-  }
 
-  private _createVerticesTexture(vertexBuffer: ArrayBufferView, width: number, height: number) {
-    this._verticesTexture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32_SFloat, false, false);
-    this._verticesTexture.filterMode = TextureFilterMode.Point;
-    this._verticesTexture.setPixelBuffer(vertexBuffer);
-
+    this.shaderData.enableMacro("ELEMENT_COUNT", texels.toString());
+    this._verticesTexture = this._createDataTexture(width, height, pixels);
     this.shaderData.setTexture(SketchRenderer._verticesSamplerProp, this._verticesTexture);
     this.shaderData.setFloat(SketchRenderer._verticesTextureWidthProp, width);
     this.shaderData.setFloat(SketchRenderer._verticesTextureHeightProp, height);
-  }
-
-  private _updateMeshElement(value: ModelMesh): number {
-    const shaderData = this.shaderData;
-    //@ts-ignore
-    shaderData.disableMacro(SketchRenderer._normalMacro);
-    //@ts-ignore
-    shaderData.disableMacro(SketchRenderer._vertexColorMacro);
-    //@ts-ignore
-    shaderData.disableMacro(SketchRenderer._tangentMacro);
-    //@ts-ignore
-    shaderData.disableMacro(SketchRenderer._uvMacro);
-    //@ts-ignore
-    shaderData.disableMacro(SketchRenderer._uv1Macro);
-    shaderData.disableMacro(SketchRenderer._weightMacro);
-    shaderData.disableMacro(SketchRenderer._jointMacro);
-
-    let elementCount = 0;
-    //@ts-ignore
-    const vertexElements = <VertexElement[]>value._vertexElements;
-    for (let i = 0, n = vertexElements.length; i < n; i++) {
-      const { semantic } = vertexElements[i];
-      switch (semantic) {
-        case "POSITION":
-          elementCount += 3;
-          break;
-        case "NORMAL":
-          elementCount += 3;
-          //@ts-ignore
-          shaderData.enableMacro(SketchRenderer._normalMacro);
-          break;
-        case "COLOR_0":
-          elementCount += 4;
-          //@ts-ignore
-          shaderData.enableMacro(SketchRenderer._vertexColorMacro);
-          break;
-        case "WEIGHTS_0":
-          elementCount += 4;
-          shaderData.enableMacro(SketchRenderer._weightMacro);
-          break;
-        case "JOINTS_0":
-          SketchRenderer._jointIndexBegin = elementCount;
-          elementCount += 1;
-          shaderData.enableMacro(SketchRenderer._jointMacro);
-          break;
-        case "TANGENT":
-          //@ts-ignore
-          shaderData.enableMacro(SketchRenderer._tangentMacro);
-          elementCount += 4;
-          break;
-        case "TEXCOORD_0":
-          //@ts-ignore
-          shaderData.enableMacro(SketchRenderer._uvMacro);
-          elementCount += 2;
-          break;
-        case "TEXCOORD_1":
-          //@ts-ignore
-          shaderData.enableMacro(SketchRenderer._uv1Macro);
-          elementCount += 2;
-          break;
-        case "TEXCOORD_2":
-          elementCount += 2;
-          break;
-        case "TEXCOORD_3":
-          elementCount += 2;
-          break;
-        case "TEXCOORD_4":
-          elementCount += 2;
-          break;
-        case "TEXCOORD_5":
-          elementCount += 2;
-          break;
-        case "TEXCOORD_6":
-          elementCount += 2;
-          break;
-        case "TEXCOORD_7":
-          elementCount += 2;
-          break;
-      }
-    }
-    return elementCount;
   }
 
   private _updateLineSubMesh(mesh: ModelMesh) {

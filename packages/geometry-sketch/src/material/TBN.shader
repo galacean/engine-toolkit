@@ -10,7 +10,6 @@ Shader "tbnShader" {
       #include "ShaderLibrary/Skin/Skin.glsl"
 
       float u_lineScale;
-      mat4 camera_VPMat;
       mat4 u_worldMatrix;
       mat4 u_worldNormal;
 
@@ -22,13 +21,6 @@ Shader "tbnShader" {
 
         vec4 position = vec4(POSITION, 1.0);
 
-        #ifdef RENDERER_HAS_NORMAL
-          vec3 normal = vec3(NORMAL);
-          #ifdef RENDERER_HAS_TANGENT
-            vec4 tangent = vec4(TANGENT);
-          #endif
-        #endif
-
         #ifdef RENDERER_HAS_SKIN
           mat4 skinMatrix = getSkinMatrix(attr);
           position = skinMatrix * position;
@@ -36,25 +28,25 @@ Shader "tbnShader" {
 
         gl_Position = u_worldMatrix * position;
 
-      #if defined(SHOW_NORMAL) && defined(RENDERER_HAS_NORMAL)
+      #if defined(SHOW_NORMAL) && defined(SKETCH_HAS_NORMAL)
         if (gl_VertexID % 2 == 1) {
-          vec3 normalW = normalize( mat3(u_worldNormal) * normal.xyz );
+          vec3 normalW = normalize( mat3(u_worldNormal) * NORMAL.xyz );
           gl_Position.xyz += normalize(normalW) * u_lineScale;
         }
       #endif
 
-      #if defined(SHOW_TANGENT) && defined(RENDERER_HAS_TANGENT)
+      #if defined(SHOW_TANGENT) && defined(SKETCH_HAS_TANGENT)
         if (gl_VertexID % 2 == 1) {
-          vec3 tangentW = normalize( mat3(u_worldNormal) * tangent.xyz );
+          vec3 tangentW = normalize( mat3(u_worldNormal) * TANGENT.xyz );
           gl_Position.xyz += normalize(tangentW) * u_lineScale;
         }
       #endif
 
-      #if defined(SHOW_BITANGENT) && defined(RENDERER_HAS_TANGENT) && defined(RENDERER_HAS_NORMAL)
+      #if defined(SHOW_BITANGENT) && defined(SKETCH_HAS_TANGENT) && defined(SKETCH_HAS_NORMAL)
         if (gl_VertexID % 2 == 1) {
-          vec3 normalW = normalize( mat3(u_worldNormal) * normal.xyz );
-          vec3 tangentW = normalize( mat3(u_worldNormal) * tangent.xyz );
-          vec3 bitangentW = cross( normalW, tangentW ) * tangent.w;
+          vec3 normalW = normalize( mat3(u_worldNormal) * NORMAL.xyz );
+          vec3 tangentW = normalize( mat3(u_worldNormal) * TANGENT.xyz );
+          vec3 bitangentW = cross( normalW, tangentW ) * TANGENT.w;
           gl_Position.xyz += normalize(bitangentW) * u_lineScale;
         }
       #endif

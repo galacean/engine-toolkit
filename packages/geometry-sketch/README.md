@@ -5,6 +5,11 @@ the vertex shader into a parallel computing core that processes grid data, there
 that of a geometry shader. Special shaders for drawing mesh auxiliary views such as **normals, tangents, and wireframes
 are provided in the repository**, and other geometry drawing shaders that rely on mesh data can also be easily extended.
 
+Assign an uploaded, indexed triangle mesh to `SketchRenderer.targetMesh`. The renderer reads each vertex attribute
+from its buffer binding and packs it in shader order. You can release the mesh's CPU data after upload.
+Custom shaders that use the sketch texture should check the `SKETCH_HAS_*` macros in
+[GeometryTextureVert.glsl](src/material/GeometryTextureVert.glsl) for optional attributes.
+
 ## Features
 
 - NormalMaterial: Draw mesh normal line

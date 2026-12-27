@@ -17,6 +17,7 @@
     "@galacean/engine": ">=2.0.0-0",
     "@galacean/engine-toolkit-auxiliary-lines": "workspace:*",
     "@galacean/engine-toolkit-controls": "workspace:*",
-    "@galacean/engine-toolkit-framebuffer-picker": "workspace:*"
+    "@galacean/engine-toolkit-framebuffer-picker": "workspace:*",
+    "@galacean/engine-toolkit-geometry-sketch": "workspace:*"
   }
 }
