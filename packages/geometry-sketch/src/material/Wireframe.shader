@@ -23,10 +23,7 @@ Shader "wireframeShader" {
       #include "ShaderLibrary/Common/Attributes.glsl"
       #include "ShaderLibrary/Skin/Skin.glsl"
 
-      float u_lineScale;
-      mat4 camera_VPMat;
       mat4 u_worldMatrix;
-      mat4 u_worldNormal;
 
       #include "./GeometryTextureDefine.glsl"
 
@@ -34,7 +31,7 @@ Shader "wireframeShader" {
         vec3 v_baryCenter;
       };
 
-      Varyings vert(Attributes attr) {
+      Varyings vert() {
         Varyings v;
         int indicesIndex = gl_VertexID / 3;
         int indicesRow = indicesIndex / int(u_indicesTextureWidth);
@@ -45,23 +42,7 @@ Shader "wireframeShader" {
         v.v_baryCenter[subIndex] = 1.0;
 
         int pointIndex = int(triangleIndices[subIndex]);
-        #include "./GeometryTextureVert.glsl"
-
-        vec4 position = vec4(POSITION, 1.0);
-
-        #ifdef RENDERER_HAS_NORMAL
-          vec3 normal = vec3(NORMAL);
-          #ifdef RENDERER_HAS_TANGENT
-            vec4 tangent = vec4(TANGENT);
-          #endif
-        #endif
-
-        #ifdef RENDERER_HAS_SKIN
-          mat4 skinMatrix = getSkinMatrix(attr);
-          position = skinMatrix * position;
-        #endif
-
-        gl_Position = u_worldMatrix * position;
+        #include "./SketchVertex.glsl"
         gl_Position = camera_VPMat * gl_Position;
         return v;
       }

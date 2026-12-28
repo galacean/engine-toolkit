@@ -9,26 +9,26 @@ for( int i = 0; i < ELEMENT_COUNT; i++ ) {
 vec3 POSITION = vec3(rows[0].x, rows[0].y, rows[0].z);
 int row_index = 0;
 int value_index = 2;
-#ifdef RENDERER_HAS_NORMAL
+#ifdef SKETCH_HAS_NORMAL
 vec3 NORMAL = getVec3(rows, row_index, value_index);
 #endif
 
-#ifdef RENDERER_HAS_VERTEXCOLOR
+#ifdef SKETCH_HAS_VERTEXCOLOR
 vec4 COLOR_0 = getVec4(rows, row_index, value_index);
 #endif
 
-#ifdef RENDERER_HAS_WEIGHT
+#ifdef SKETCH_HAS_WEIGHT
 vec4 WEIGHTS_0 = getVec4(rows, row_index, value_index);
 #endif
 
-#ifdef RENDERER_HAS_JOINT
+#ifdef SKETCH_HAS_JOINT
 vec4 JOINTS_0 = getVec4(rows, row_index, value_index);
 #endif
 
-#ifdef RENDERER_HAS_TANGENT
+#ifdef SKETCH_HAS_TANGENT
 vec4 TANGENT = getVec4(rows, row_index, value_index);
 #endif
 
-#ifdef RENDERER_HAS_UV
+#ifdef SKETCH_HAS_UV
 vec2 TEXCOORD_0 = getVec2(rows, row_index, value_index);
 #endif
