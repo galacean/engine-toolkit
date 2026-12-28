@@ -40,11 +40,23 @@ describe("orbit control test", function () {
     engine.update();
     send("up", 1, 50);
     send("leave", 1, 50);
-    send("down", 1, 10);
+    send("down", 1, 5);
+    send("move", 1, 10);
     engine.update();
     expect(cameraTransform.position.length()).to.be.closeTo(10, 1e-5);
 
-    send("move", 1, 20);
+    // Listening can resume mid-touch, with no new down to reset the pinch.
+    orbitControl.enabled = false;
+    send("up", 1, 10);
+    send("leave", 1, 10);
+    engine.update();
+    send("move", 3, 15);
+    engine.update();
+    orbitControl.enabled = true;
+    engine.update();
+    expect(cameraTransform.position.length()).to.be.closeTo(10, 1e-5);
+
+    send("move", 3, 20);
     engine.update();
     expect(cameraTransform.position.length()).to.be.greaterThan(10);
   });
