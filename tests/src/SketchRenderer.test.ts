@@ -53,6 +53,22 @@ describe("SketchRenderer", () => {
     sketch.setSketchMode(mode, false);
   }
 
+  it("can render frames while waiting for a target", () => {
+    sketch.setSketchMode(SketchMode.Wireframe, true);
+    sketch.engine.update();
+    sketch.targetMesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 1, 1);
+    expectLine(SketchMode.Wireframe);
+  });
+
+  it("keeps the previous mesh retained when a replacement is rejected", () => {
+    const mesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 1, 1);
+    sketch.targetMesh = mesh;
+    expect(() => (sketch.targetMesh = null)).to.throw();
+    expect(mesh.refCount).to.equal(1);
+    sketch.destroy();
+    expect(mesh.refCount).to.equal(0);
+  });
+
   it("keeps hidden modes usable across GC until the sketch is destroyed", () => {
     const { engine, tangentMaterial } = sketch;
     sketch.targetMesh = PrimitiveMesh.createCuboid(engine, 1, 1, 1);
@@ -67,22 +83,27 @@ describe("SketchRenderer", () => {
     expect(tangentMaterial.destroyed).to.equal(true);
   });
 
-  it("retires replaced textures when the last sketch releases them", () => {
+  it("keeps clone draw ranges independent and retires textures after the last release", () => {
     const { engine, shaderData } = sketch;
     const first = PrimitiveMesh.createCuboid(engine, 1, 1, 1);
-    const second = PrimitiveMesh.createCuboid(engine, 2, 2, 2);
+    const second = PrimitiveMesh.createSphere(engine, 1);
     sketch.targetMesh = first;
+    const counts = (renderer: SketchRenderer) => renderer.mesh.subMeshes.map((range) => range.count);
+    const initialCounts = counts(sketch);
     const vertices = shaderData.getTexture("u_verticesSampler");
     const indices = shaderData.getTexture("u_indicesSampler");
-    const clone = sketch.entity.clone();
+    const clone = sketch.entity.clone().getComponent(SketchRenderer);
 
     sketch.targetMesh = second;
+    expect(counts(clone)).to.deep.equal(initialCounts);
+    expect(sketch.mesh.subMeshes[SketchMode.Normal].count).to.equal(second.vertexCount * 2);
     expect(vertices.destroyed).to.equal(false);
     expect(indices.destroyed).to.equal(false);
-    clone.getComponent(SketchRenderer).targetMesh = second;
+    clone.targetMesh = second;
+    expect(counts(clone)).to.deep.equal(counts(sketch));
     expect(vertices.destroyed).to.equal(true);
     expect(indices.destroyed).to.equal(true);
-    clone.destroy();
+    clone.entity.destroy();
     engine.resourceManager.gc();
     expect(first.destroyed).to.equal(true);
   });

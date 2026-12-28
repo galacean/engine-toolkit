@@ -9,7 +9,6 @@ import {
   ModelMesh,
   ShaderProperty,
   SkinnedMeshRenderer,
-  SubMesh,
   Texture2D,
   TextureFilterMode,
   TextureFormat,
@@ -68,15 +67,15 @@ export class SketchRenderer extends SkinnedMeshRenderer {
   private readonly _tangentMaterial: TangentMaterial;
   private readonly _biTangentMaterial: BiTangentMaterial;
 
-  private readonly _triangleSubMesh = new SubMesh();
-  private readonly _lineSubMesh = new SubMesh(0, 0, MeshTopology.Lines);
-
   override get bounds(): BoundingBox {
-    if (!this._targetMesh) return super.bounds;
+    const bounds = this._bounds;
+    if (!this._targetMesh) {
+      this._updateBounds(bounds);
+      return bounds;
+    }
 
     // The empty draw mesh has no bounds. The target bounds and external matrix can change in place.
     const local = this.skin?.rootBone ? this.localBounds : this._targetMesh.bounds;
-    const bounds = this._bounds;
     BoundingBox.transform(local, this._getWorldMatrix(), bounds);
 
     // TBN.shader extends each direction line in world space.
@@ -115,13 +114,13 @@ export class SketchRenderer extends SkinnedMeshRenderer {
    */
   set targetMesh(value: ModelMesh) {
     if (value !== this._targetMesh) {
-      if (this._targetMesh) this._addResourceReferCount(this._targetMesh, -1);
       this._addResourceReferCount(value, 1);
+      if (this._targetMesh) this._addResourceReferCount(this._targetMesh, -1);
       this._targetMesh = value;
       this._uploadVerticesBuffer(value);
       this._uploadIndicesBuffer(value);
 
-      this._lineSubMesh.count = value.vertexCount * 2;
+      this.mesh.subMeshes[SketchMode.Normal].count = value.vertexCount * 2;
       for (let i = 0; i < 4; i++) {
         this.setSketchMode(i, this._showState[i]);
       }
@@ -159,17 +158,18 @@ export class SketchRenderer extends SkinnedMeshRenderer {
   constructor(entity: Entity) {
     super(entity);
     const engine = this.engine;
-    this.mesh = new ModelMesh(engine);
+    const mesh = new ModelMesh(engine);
+    mesh.addSubMesh(0, 0); // wireframe
+    const lines = mesh.addSubMesh(0, 0, MeshTopology.Lines); // normal
+    mesh.addSubMesh(lines); // tangent
+    mesh.addSubMesh(lines); // bi-tangent
+    this.mesh = mesh;
+
     this._wireframeMaterial = new WireframeMaterial(engine);
     this._normalMaterial = new NormalMaterial(engine);
     this._tangentMaterial = new TangentMaterial(engine);
     this._biTangentMaterial = new BiTangentMaterial(engine);
     this._addMaterialReferences(1);
-
-    this.mesh.addSubMesh(this._triangleSubMesh); // wireframe
-    this.mesh.addSubMesh(this._lineSubMesh); // normal
-    this.mesh.addSubMesh(this._lineSubMesh); // tangent
-    this.mesh.addSubMesh(this._lineSubMesh); // bi-tangent
 
     this.scale = 0.1;
   }
@@ -225,6 +225,16 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     this.setMaterial(1, null);
     this.setMaterial(2, null);
     this.setMaterial(3, null);
+  }
+
+  override _onClone(target: SketchRenderer): void {
+    // MeshRenderer shares meshes, but each sketch needs draw ranges matching its own textures.
+    const mesh = target.mesh;
+    super._onClone(target);
+    target.mesh = mesh;
+    const source = this.mesh.subMeshes;
+    mesh.subMeshes[SketchMode.Wireframe].count = source[SketchMode.Wireframe].count;
+    mesh.subMeshes[SketchMode.Normal].count = source[SketchMode.Normal].count;
   }
 
   override _onDestroy(): void {
@@ -289,7 +299,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     const indices = new IndexArray(this._readBuffer(buffer));
     const ranges = mesh.subMeshes.filter((range) => range.topology === MeshTopology.Triangles);
     const triangleCount = ranges.reduce((sum, range) => sum + Math.floor(range.count / 3), 0);
-    this._triangleSubMesh.count = triangleCount * 3;
+    this.mesh.subMeshes[SketchMode.Wireframe].count = triangleCount * 3;
 
     const width = Math.max(1, Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS));
     const height = Math.max(1, Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS));
