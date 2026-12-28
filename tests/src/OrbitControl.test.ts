@@ -2,13 +2,11 @@ import { Camera, WebGLEngine } from "@galacean/engine";
 import { OrbitControl } from "@galacean/engine-toolkit-controls";
 import { expect } from "chai";
 
-const canvasDOM = document.createElement("canvas");
-canvasDOM.width = 1024;
-canvasDOM.height = 1024;
-
 describe("orbit control test", function () {
+  let canvasDOM: HTMLCanvasElement;
   let orbitControl: OrbitControl;
-  before(async () => {
+  beforeEach(async () => {
+    canvasDOM = document.createElement("canvas");
     document.body.appendChild(canvasDOM);
     const engine = await WebGLEngine.create({ canvas: canvasDOM });
     const node = engine.sceneManager.activeScene.createRootEntity();
@@ -17,7 +15,7 @@ describe("orbit control test", function () {
     orbitControl = node.addComponent(OrbitControl);
   });
 
-  after(() => {
+  afterEach(() => {
     orbitControl.engine.destroy();
     canvasDOM.remove();
   });
@@ -27,14 +25,32 @@ describe("orbit control test", function () {
     expect(orbitControl.autoRotateSpeed).to.eq(Math.PI);
   });
 
+  function send(type: string, pointerId: number, clientX: number) {
+    const buttons = type === "down" || type === "move" ? 1 : 0;
+    canvasDOM.dispatchEvent(
+      new PointerEvent("pointer" + type, { pointerType: "touch", pointerId, clientX, buttons })
+    );
+  }
+
+  it("ignores rounding noise when both fingers move together on a scaled canvas", () => {
+    const { engine, cameraTransform } = orbitControl;
+    canvasDOM.style.cssText = "position: fixed; left: 0; width: 375px";
+    engine.canvas.setResolution(300, 300);
+    send("down", 1, 21);
+    send("down", 2, 71);
+    engine.update();
+    send("move", 1, 31);
+    send("move", 2, 81);
+    engine.update();
+    expect(cameraTransform.position.length()).to.be.closeTo(10, 1e-5);
+
+    send("move", 2, 82);
+    engine.update();
+    expect(cameraTransform.position.length()).to.be.lessThan(10);
+  });
+
   it("starts a new pinch when a finger is replaced between updates", () => {
     const { engine, cameraTransform } = orbitControl;
-    const send = (type: string, pointerId: number, clientX: number) => {
-      const buttons = type === "down" || type === "move" ? 1 : 0;
-      canvasDOM.dispatchEvent(
-        new PointerEvent("pointer" + type, { pointerType: "touch", pointerId, clientX, buttons })
-      );
-    };
     send("down", 1, 50);
     send("down", 2, 150);
     engine.update();

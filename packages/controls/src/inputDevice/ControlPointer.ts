@@ -1,4 +1,4 @@
-import { InputManager, PointerButton, Vector3 } from "@galacean/engine";
+import { InputManager, MathUtil, PointerButton, Vector3 } from "@galacean/engine";
 import { OrbitControl } from "../OrbitControl";
 import { ControlHandlerType } from "../enums/ControlHandlerType";
 import { IControlInput } from "./IControlInput";
@@ -84,7 +84,10 @@ export class ControlPointer implements IControlInput {
           const y = a.position.y - b.position.y;
           const prevX = x - (a.deltaPosition.x - b.deltaPosition.x);
           const prevY = y - (a.deltaPosition.y - b.deltaPosition.y);
-          outDelta.y = Math.hypot(prevX, prevY) - Math.hypot(x, y);
+          const previous = Math.hypot(prevX, prevY);
+          const current = Math.hypot(x, y);
+          // The controls turn even a rounding error from scaled coordinates into a full zoom step.
+          if (!MathUtil.equals(previous, current)) outDelta.y = previous - current;
         }
         break;
       default:
