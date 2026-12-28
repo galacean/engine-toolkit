@@ -1,6 +1,7 @@
 import {
   BoundingBox,
   Buffer,
+  Engine,
   Entity,
   IndexFormat,
   Matrix,
@@ -224,14 +225,15 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     this.setMaterial(3, null);
   }
 
-  override update(deltaTime: number) {
-    super.update(deltaTime);
+  protected override _render(context: Engine["_renderContext"]): void {
+    // Manual camera draws and camera callbacks can change the transform between frame updates.
     const worldMatrix = this._getWorldMatrix();
     if (!this._worldMatrix) this.shaderData.setMatrix(SketchRenderer._worldMatrixProp, worldMatrix);
     const worldNormalMatrix = this._worldNormalMatrix;
     Matrix.invert(worldMatrix, worldNormalMatrix);
     worldNormalMatrix.transpose();
     this.shaderData.setMatrix(SketchRenderer._worldNormalProp, worldNormalMatrix);
+    super._render(context);
   }
 
   private _getWorldMatrix(): Matrix {
@@ -241,10 +243,10 @@ export class SketchRenderer extends SkinnedMeshRenderer {
   }
 
   private _readBuffer(buffer: Buffer): ArrayBufferLike {
-    // GPU copies can change a readable buffer without updating its CPU cache.
-    const bytes = new Uint8Array(buffer.byteLength);
-    buffer.getData(bytes);
-    return bytes.buffer;
+    // Align the CPU copy for all typed views, but read only the actual GPU allocation.
+    const data = new ArrayBuffer(Math.ceil(buffer.byteLength / 4) * 4);
+    buffer.getData(new Uint8Array(data, 0, buffer.byteLength));
+    return data;
   }
 
   private _createDataTexture(width: number, height: number, pixels: Float32Array): Texture2D {
@@ -309,9 +311,11 @@ export class SketchRenderer extends SkinnedMeshRenderer {
       const source = (buffers[bindingIndex] ??= this._readBuffer(buffer));
       const { type, size, normalized, normalizedScaleFactor } = _formatMetaInfo;
       const data = mesh._getVertexTypedArray(source, type);
+      // WebGL uses tightly packed source elements when stride is zero.
+      const byteStride = stride || size * data.BYTES_PER_ELEMENT;
       const count = Math.min(size, components);
       for (let i = 0; i < vertexCount; i++) {
-        const src = (offset + i * stride) / data.BYTES_PER_ELEMENT;
+        const src = (offset + i * byteStride) / data.BYTES_PER_ELEMENT;
         const dst = dstOffset + i * texels * 4;
         for (let j = 0; j < count; j++) {
           const value = data[src + j];

@@ -1,4 +1,6 @@
 import {
+  Buffer,
+  BufferBindFlag,
   Camera,
   Matrix,
   ModelMesh,
@@ -8,6 +10,8 @@ import {
   Vector3,
   Vector4,
   VertexAttribute,
+  VertexElement,
+  VertexElementFormat,
   WebGLEngine
 } from "@galacean/engine";
 import { SketchMode, SketchRenderer } from "@galacean/engine-toolkit-geometry-sketch";
@@ -66,6 +70,38 @@ describe("SketchRenderer", () => {
     const vertex = new Float32Array(12);
     (sketch.shaderData.getTexture("u_verticesSampler") as Texture2D).getPixelBuffer(3, 0, 3, 1, vertex);
     expect(vertex).to.deep.equal(expected);
+  });
+
+  it("reads tightly packed normals from a binding with unused trailing bytes", () => {
+    const { engine } = sketch;
+    const mesh = new ModelMesh(engine);
+    mesh.setVertexElements([
+      new VertexElement(VertexAttribute.Position, 0, VertexElementFormat.Vector3, 0),
+      new VertexElement(VertexAttribute.Normal, 0, VertexElementFormat.NormalizedShort4, 1)
+    ]);
+    mesh.setVertexBufferBinding(new Buffer(engine, BufferBindFlag.VertexBuffer, 36), 12);
+    const normals = new Buffer(engine, BufferBindFlag.VertexBuffer, 25); // Three 8-byte normals and one spare byte.
+    normals.setData(new Int16Array([32767, 0, 0, 0, 0, 32767, 0, 0, 0, 0, 32767, 0]));
+    mesh.setVertexBufferBinding(normals, 0, 1);
+    mesh.setIndices(new Uint16Array([0, 1, 2]));
+    mesh.addSubMesh(0, 3);
+    mesh.uploadData(true);
+    sketch.targetMesh = mesh;
+
+    const vertex = new Float32Array(8);
+    (sketch.shaderData.getTexture("u_verticesSampler") as Texture2D).getPixelBuffer(2, 0, 2, 1, vertex);
+    expect(Array.from(vertex.slice(3, 6))).to.deep.equal([0, 1, 0]);
+  });
+
+  it("refreshes both matrices on manual draws without a frame update", () => {
+    const { transform } = sketch.entity;
+    sketch.targetMesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 1, 1);
+    sketch.setSketchMode(SketchMode.Normal, true);
+    camera.render();
+    expect(sketch.shaderData.getMatrix("u_worldMatrix")).to.equal(transform.worldMatrix);
+    transform.setRotation(0, 0, 90);
+    camera.render();
+    expect(sketch.shaderData.getMatrix("u_worldNormal").elements[1]).to.be.closeTo(1, 1e-6);
   });
 
   it("packs disjoint triangles in draw order and renders all modes after CPU data release", () => {
