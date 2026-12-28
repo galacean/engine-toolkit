@@ -1,0 +1,27 @@
+tests/src/SketchRenderer.test.ts
+  s_f149fb5636aedb::t_24df19e98070a2 89,91-92,98,103
+  s_f149fb5636aedb::t_3e5c62a89c8593 56-71,86,95,99,102,106
+packages/geometry-sketch/src/SketchRenderer.ts
+  s_f149fb5636aedb::t_1e6301703ab8b7 71-75,118,123,161-167,230-239,302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "2e5ea563e7e090385df28c8d9e5c180c71b8e693",
+  "prompts": {},
+  "sessions": {
+    "s_f149fb5636aedb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26ffb-dc2d-7a73-9e9a-e75f19a6fef5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "詹应威 <zhanyingwei@U-Y35FJPVH-2230.local>"
+    }
+  },
+  "trace_turns": {
+    "t_1e6301703ab8b7": 203,
+    "t_24df19e98070a2": 203,
+    "t_3e5c62a89c8593": 203
+  }
+}
