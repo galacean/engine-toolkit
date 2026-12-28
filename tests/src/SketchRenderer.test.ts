@@ -60,13 +60,47 @@ describe("SketchRenderer", () => {
     expectLine(SketchMode.Wireframe);
   });
 
-  it("keeps the previous mesh retained when a replacement is rejected", () => {
-    const mesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 1, 1);
-    sketch.targetMesh = mesh;
+  it("keeps the previous sketch when a replacement fails and allows retrying the same mesh", () => {
+    const { engine, shaderData } = sketch;
+    const first = PrimitiveMesh.createCuboid(engine, 1, 1, 1);
+    const next = new ModelMesh(engine);
+    next.setPositions([new Vector3(), new Vector3(1, 0, 0), new Vector3(0, 1, 0)]);
+    next.addSubMesh(0, 3);
+    next.uploadData(false);
+    sketch.targetMesh = first;
+    const vertices = shaderData.getTexture("u_verticesSampler");
+    const textureCount = () => engine.resourceManager.findResourcesByType(Texture2D).length;
+    const originalCount = textureCount();
+
     expect(() => (sketch.targetMesh = null)).to.throw();
-    expect(mesh.refCount).to.equal(1);
+    expect(() => (sketch.targetMesh = next)).to.throw();
+    next.setIndices(new Uint16Array([0, 1, 2]));
+    next.uploadData(true);
+
+    // Fail the index read after the new vertex texture has been prepared.
+    const buffer = next._primitive.indexBufferBinding.buffer;
+    const read = buffer.getData;
+    try {
+      buffer.getData = () => {
+        throw new Error("index read failed");
+      };
+      expect(() => (sketch.targetMesh = next)).to.throw("index read failed");
+    } finally {
+      buffer.getData = read;
+    }
+    expect(first.refCount).to.equal(1);
+    expect(next.refCount).to.equal(0);
+    expect(textureCount()).to.equal(originalCount);
+    expect(shaderData.getTexture("u_verticesSampler")).to.equal(vertices);
+    expectLine(SketchMode.Wireframe);
+
+    sketch.targetMesh = next;
+    expect(first.refCount).to.equal(0);
+    expect(next.refCount).to.equal(1);
+    expect(sketch.mesh.subMeshes.map((range) => range.count)).to.deep.equal([3, 6, 6, 6]);
+    expectLine(SketchMode.Wireframe);
     sketch.destroy();
-    expect(mesh.refCount).to.equal(0);
+    expect(next.refCount).to.equal(0);
   });
 
   it("keeps hidden modes usable across GC until the sketch is destroyed", () => {

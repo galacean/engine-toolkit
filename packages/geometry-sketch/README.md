@@ -7,6 +7,9 @@ are provided in the repository**, and other geometry drawing shaders that rely o
 
 Assign an uploaded, indexed triangle mesh to `SketchRenderer.targetMesh`. When the target changes, the renderer
 reads the GPU buffers and packs the vertex attributes in shader order. You can release the mesh's CPU data after upload.
+If reading the buffers or uploading either texture fails, the previous sketch stays bound. You can correct the
+mesh, upload it again and retry the assignment. On engines that report a non-integer or infinite vertex count,
+use an explicit position stride and pad the final vertex to the full stride.
 Wireframe uses each triangle submesh's `start` and `count` in draw order. The direction lines use all vertices.
 
 For a static mesh, keep `mesh.bounds` large enough to enclose the vertices. The sketch uses its entity's transform
@@ -16,6 +19,9 @@ and repeat this assignment when the target moves to refresh its transform.
 For a skinned mesh, set `sketch.skin = renderer.skin`. With a root bone, the sketch follows the root automatically.
 Copy `sketch.localBounds = renderer.localBounds` when binding the target or changing its bounds. This box must
 cover the pose in root-bone space. Without a root bone, attach the sketch to the renderer's entity.
+
+On engines affected by [stale joint matrices](https://github.com/galacean/engine/pull/3424), use a separate
+sketch for each character when switching between skins with the same bone count.
 
 Custom shaders that use the sketch texture should check the `SKETCH_HAS_*` macros in
 [GeometryTextureVert.glsl](src/material/GeometryTextureVert.glsl) for optional attributes.

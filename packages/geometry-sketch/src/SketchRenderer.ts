@@ -113,17 +113,35 @@ export class SketchRenderer extends SkinnedMeshRenderer {
    * Target mesh
    */
   set targetMesh(value: ModelMesh) {
-    if (value !== this._targetMesh) {
-      this._addResourceReferCount(value, 1);
-      if (this._targetMesh) this._addResourceReferCount(this._targetMesh, -1);
-      this._targetMesh = value;
-      this._uploadVerticesBuffer(value);
-      this._uploadIndicesBuffer(value);
+    if (value === this._targetMesh) return;
 
-      this.mesh.subMeshes[SketchMode.Normal].count = value.vertexCount * 2;
-      for (let i = 0; i < 4; i++) {
-        this.setSketchMode(i, this._showState[i]);
-      }
+    const { vertices, indices } = this._prepareTextures(value);
+    const { shaderData, _verticesTexture: oldVertices, _indicesTexture: oldIndices } = this;
+    this._addResourceReferCount(value, 1);
+    if (this._targetMesh) this._addResourceReferCount(this._targetMesh, -1);
+    this._targetMesh = value;
+
+    for (const [attribute, , macro] of SketchRenderer._attributes) {
+      if (!macro) continue;
+      if (value.getVertexElement(attribute)) shaderData.enableMacro(macro);
+      else shaderData.disableMacro(macro);
+    }
+    shaderData.enableMacro("ELEMENT_COUNT", vertices.texels.toString());
+    this._verticesTexture = vertices.texture;
+    shaderData.setTexture(SketchRenderer._verticesSamplerProp, vertices.texture);
+    shaderData.setFloat(SketchRenderer._verticesTextureWidthProp, vertices.texture.width);
+    shaderData.setFloat(SketchRenderer._verticesTextureHeightProp, vertices.texture.height);
+    this._indicesTexture = indices.texture;
+    shaderData.setTexture(SketchRenderer._indicesSamplerProp, indices.texture);
+    shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, indices.texture.width);
+    shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, indices.texture.height);
+    this._releaseDataTexture(oldVertices);
+    this._releaseDataTexture(oldIndices);
+
+    this.mesh.subMeshes[SketchMode.Wireframe].count = indices.indexCount;
+    this.mesh.subMeshes[SketchMode.Normal].count = vertices.vertexCount * 2;
+    for (let i = 0; i < 4; i++) {
+      this.setSketchMode(i, this._showState[i]);
     }
   }
 
@@ -277,10 +295,29 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     return data;
   }
 
+  private _prepareTextures(mesh: ModelMesh) {
+    if (!mesh?._primitive.indexBufferBinding || !mesh.getVertexElement(VertexAttribute.Position)) {
+      throw new Error("SketchRenderer requires an uploaded, indexed mesh with positions.");
+    }
+    // Keep the current sketch intact until both GPU readbacks and uploads succeed.
+    const vertices = this._createVerticesTexture(mesh);
+    try {
+      return { vertices, indices: this._createIndicesTexture(mesh) };
+    } catch (error) {
+      this._releaseDataTexture(vertices.texture);
+      throw error;
+    }
+  }
+
   private _createDataTexture(width: number, height: number, pixels: Float32Array): Texture2D {
     const texture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32_SFloat, false, false);
-    texture.filterMode = TextureFilterMode.Point;
-    texture.setPixelBuffer(pixels);
+    try {
+      texture.filterMode = TextureFilterMode.Point;
+      texture.setPixelBuffer(pixels);
+    } catch (error) {
+      texture.destroy();
+      throw error;
+    }
     // Cloning retains the texture field independently of the shader sampler.
     this._addResourceReferCount(texture, 1);
     return texture;
@@ -292,14 +329,13 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     texture.destroy();
   }
 
-  private _uploadIndicesBuffer(mesh: ModelMesh) {
+  private _createIndicesTexture(mesh: ModelMesh) {
     const { buffer, format } = mesh._primitive.indexBufferBinding;
     const IndexArray =
       format === IndexFormat.UInt8 ? Uint8Array : format === IndexFormat.UInt16 ? Uint16Array : Uint32Array;
     const indices = new IndexArray(this._readBuffer(buffer));
     const ranges = mesh.subMeshes.filter((range) => range.topology === MeshTopology.Triangles);
     const triangleCount = ranges.reduce((sum, range) => sum + Math.floor(range.count / 3), 0);
-    this.mesh.subMeshes[SketchMode.Wireframe].count = triangleCount * 3;
 
     const width = Math.max(1, Math.min(triangleCount, SketchRenderer._MAX_TEXTURE_ROWS));
     const height = Math.max(1, Math.ceil(triangleCount / SketchRenderer._MAX_TEXTURE_ROWS));
@@ -314,26 +350,22 @@ export class SketchRenderer extends SkinnedMeshRenderer {
       }
     }
 
-    const previous = this._indicesTexture;
-    this._indicesTexture = this._createDataTexture(width, height, pixels);
-    this.shaderData.setTexture(SketchRenderer._indicesSamplerProp, this._indicesTexture);
-    this._releaseDataTexture(previous);
-    this.shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, width);
-    this.shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, height);
+    return { texture: this._createDataTexture(width, height, pixels), indexCount: triangleCount * 3 };
   }
 
-  private _uploadVerticesBuffer(mesh: ModelMesh) {
+  private _createVerticesTexture(mesh: ModelMesh) {
     const { vertexCount, vertexBufferBindings } = mesh;
+    if (!Number.isSafeInteger(vertexCount) || vertexCount <= 0) {
+      throw new RangeError("SketchRenderer requires a positive integer vertex count.");
+    }
     const elements: [VertexElement, number][] = [];
     let componentCount = 0;
-    for (const [attribute, components, macro] of SketchRenderer._attributes) {
+    for (const [attribute, components] of SketchRenderer._attributes) {
       const element = mesh.getVertexElement(attribute);
       if (element) {
-        if (macro) this.shaderData.enableMacro(macro);
+        if (!vertexBufferBindings[element.bindingIndex]) throw new Error(`Missing vertex buffer for ${attribute}.`);
         elements.push([element, components]);
         componentCount += components;
-      } else if (macro) {
-        this.shaderData.disableMacro(macro);
       }
     }
 
@@ -365,12 +397,6 @@ export class SketchRenderer extends SkinnedMeshRenderer {
       dstOffset += components;
     }
 
-    this.shaderData.enableMacro("ELEMENT_COUNT", texels.toString());
-    const previous = this._verticesTexture;
-    this._verticesTexture = this._createDataTexture(width, height, pixels);
-    this.shaderData.setTexture(SketchRenderer._verticesSamplerProp, this._verticesTexture);
-    this._releaseDataTexture(previous);
-    this.shaderData.setFloat(SketchRenderer._verticesTextureWidthProp, width);
-    this.shaderData.setFloat(SketchRenderer._verticesTextureHeightProp, height);
+    return { texture: this._createDataTexture(width, height, pixels), vertexCount, texels };
   }
 }
