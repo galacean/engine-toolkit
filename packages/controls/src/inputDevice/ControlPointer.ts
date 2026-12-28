@@ -1,4 +1,4 @@
-import { InputManager, PointerButton, Vector2, Vector3 } from "@galacean/engine";
+import { InputManager, PointerButton, Vector3 } from "@galacean/engine";
 import { OrbitControl } from "../OrbitControl";
 import { ControlHandlerType } from "../enums/ControlHandlerType";
 import { IControlInput } from "./IControlInput";
@@ -14,7 +14,6 @@ export class ControlPointer implements IControlInput {
   private _handlerType: ControlHandlerType = ControlHandlerType.None;
   private _frameIndex: number = 0;
   private _lastUsefulFrameIndex: number = -1;
-  private _distanceOfPointers: number = 0;
   onUpdateHandler(input: InputManager): ControlHandlerType {
     ++this._frameIndex;
     const { pointers } = input;
@@ -77,17 +76,16 @@ export class ControlPointer implements IControlInput {
         }
         break;
       case DeltaType.Distance:
-        const { pointers } = control.input;
-        const pointer1 = pointers[0];
-        const pointer2 = pointers[1];
-        const curDistance = Vector2.distance(pointer1.position, pointer2.position);
-        // A new finger can replace another between frames without changing the pointer count.
+        outDelta.set(0, 0, 0);
         if (this._lastUsefulFrameIndex === frameIndex - 1 && !control.input.isPointerDown(PointerButton.Primary)) {
-          outDelta.set(0, this._distanceOfPointers - curDistance, 0);
-        } else {
-          outDelta.set(0, 0, 0);
+          // Both distances must describe the current pair, even if a contact started with a move.
+          const [a, b] = control.input.pointers;
+          const x = a.position.x - b.position.x;
+          const y = a.position.y - b.position.y;
+          const prevX = x - (a.deltaPosition.x - b.deltaPosition.x);
+          const prevY = y - (a.deltaPosition.y - b.deltaPosition.y);
+          outDelta.y = Math.hypot(prevX, prevY) - Math.hypot(x, y);
         }
-        this._distanceOfPointers = curDistance;
         break;
       default:
         break;
