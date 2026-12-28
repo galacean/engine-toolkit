@@ -53,6 +53,40 @@ describe("SketchRenderer", () => {
     sketch.setSketchMode(mode, false);
   }
 
+  it("keeps hidden modes usable across GC until the sketch is destroyed", () => {
+    const { engine, tangentMaterial } = sketch;
+    sketch.targetMesh = PrimitiveMesh.createCuboid(engine, 1, 1, 1);
+    sketch.setSketchMode(SketchMode.Tangent, true);
+    sketch.clear();
+    engine.resourceManager.gc();
+    expect(tangentMaterial.baseColor.g).to.equal(1);
+    expectLine(SketchMode.Tangent);
+
+    sketch.destroy();
+    engine.resourceManager.gc();
+    expect(tangentMaterial.destroyed).to.equal(true);
+  });
+
+  it("retires replaced textures when the last sketch releases them", () => {
+    const { engine, shaderData } = sketch;
+    const first = PrimitiveMesh.createCuboid(engine, 1, 1, 1);
+    const second = PrimitiveMesh.createCuboid(engine, 2, 2, 2);
+    sketch.targetMesh = first;
+    const vertices = shaderData.getTexture("u_verticesSampler");
+    const indices = shaderData.getTexture("u_indicesSampler");
+    const clone = sketch.entity.clone();
+
+    sketch.targetMesh = second;
+    expect(vertices.destroyed).to.equal(false);
+    expect(indices.destroyed).to.equal(false);
+    clone.getComponent(SketchRenderer).targetMesh = second;
+    expect(vertices.destroyed).to.equal(true);
+    expect(indices.destroyed).to.equal(true);
+    clone.destroy();
+    engine.resourceManager.gc();
+    expect(first.destroyed).to.equal(true);
+  });
+
   it("reads GPU copies even when the vertex buffer has a CPU cache", () => {
     const mesh = PrimitiveMesh.createCuboid(sketch.engine, 1, 2, 3, { keepMeshData: true });
     const { bindingIndex, offset } = mesh.getVertexElement(VertexAttribute.Position);

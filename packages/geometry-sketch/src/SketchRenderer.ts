@@ -115,7 +115,8 @@ export class SketchRenderer extends SkinnedMeshRenderer {
    */
   set targetMesh(value: ModelMesh) {
     if (value !== this._targetMesh) {
-      this._destroy();
+      if (this._targetMesh) this._addResourceReferCount(this._targetMesh, -1);
+      this._addResourceReferCount(value, 1);
       this._targetMesh = value;
       this._uploadVerticesBuffer(value);
       this._uploadIndicesBuffer(value);
@@ -163,6 +164,7 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     this._normalMaterial = new NormalMaterial(engine);
     this._tangentMaterial = new TangentMaterial(engine);
     this._biTangentMaterial = new BiTangentMaterial(engine);
+    this._addMaterialReferences(1);
 
     this.mesh.addSubMesh(this._triangleSubMesh); // wireframe
     this.mesh.addSubMesh(this._lineSubMesh); // normal
@@ -225,6 +227,22 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     this.setMaterial(3, null);
   }
 
+  override _onDestroy(): void {
+    super._onDestroy();
+    this._addMaterialReferences(-1);
+    if (this._targetMesh) this._addResourceReferCount(this._targetMesh, -1);
+    this._releaseDataTexture(this._verticesTexture);
+    this._releaseDataTexture(this._indicesTexture);
+  }
+
+  // The renderer's material slots only retain visible modes.
+  private _addMaterialReferences(count: number): void {
+    this._addResourceReferCount(this._wireframeMaterial, count);
+    this._addResourceReferCount(this._normalMaterial, count);
+    this._addResourceReferCount(this._tangentMaterial, count);
+    this._addResourceReferCount(this._biTangentMaterial, count);
+  }
+
   protected override _render(context: Engine["_renderContext"]): void {
     // Manual camera draws and camera callbacks can change the transform between frame updates.
     const worldMatrix = this._getWorldMatrix();
@@ -253,7 +271,15 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     const texture = new Texture2D(this.engine, width, height, TextureFormat.R32G32B32A32_SFloat, false, false);
     texture.filterMode = TextureFilterMode.Point;
     texture.setPixelBuffer(pixels);
+    // Cloning retains the texture field independently of the shader sampler.
+    this._addResourceReferCount(texture, 1);
     return texture;
+  }
+
+  private _releaseDataTexture(texture: Texture2D): void {
+    if (!texture) return;
+    this._addResourceReferCount(texture, -1);
+    texture.destroy();
   }
 
   private _uploadIndicesBuffer(mesh: ModelMesh) {
@@ -278,8 +304,10 @@ export class SketchRenderer extends SkinnedMeshRenderer {
       }
     }
 
+    const previous = this._indicesTexture;
     this._indicesTexture = this._createDataTexture(width, height, pixels);
     this.shaderData.setTexture(SketchRenderer._indicesSamplerProp, this._indicesTexture);
+    this._releaseDataTexture(previous);
     this.shaderData.setFloat(SketchRenderer._indicesTextureWidthProp, width);
     this.shaderData.setFloat(SketchRenderer._indicesTextureHeightProp, height);
   }
@@ -328,14 +356,11 @@ export class SketchRenderer extends SkinnedMeshRenderer {
     }
 
     this.shaderData.enableMacro("ELEMENT_COUNT", texels.toString());
+    const previous = this._verticesTexture;
     this._verticesTexture = this._createDataTexture(width, height, pixels);
     this.shaderData.setTexture(SketchRenderer._verticesSamplerProp, this._verticesTexture);
+    this._releaseDataTexture(previous);
     this.shaderData.setFloat(SketchRenderer._verticesTextureWidthProp, width);
     this.shaderData.setFloat(SketchRenderer._verticesTextureHeightProp, height);
-  }
-
-  private _destroy() {
-    this._indicesTexture && this._indicesTexture.destroy();
-    this._verticesTexture && this._verticesTexture.destroy();
   }
 }
