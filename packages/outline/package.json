@@ -15,7 +15,7 @@
   },
   "bugs": "https://github.com/galacean/engine-toolkit/issues",
   "scripts": {
-    "b:types": "tsc",
+    "b:types": "npm run precompile && tsc",
     "precompile": "node ../../precompile.mjs"
   },
   "types": "types/src/index.d.ts",

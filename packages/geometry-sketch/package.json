@@ -13,7 +13,7 @@
   "bugs": "https://github.com/galacean/engine-toolkit/issues",
   "license": "MIT",
   "scripts": {
-    "b:types": "tsc",
+    "b:types": "npm run precompile && tsc",
     "precompile": "node ../../precompile.mjs",
     "lint:fix": "tslint --fix --project ./tsconfig.json"
   },

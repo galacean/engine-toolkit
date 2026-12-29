@@ -80,6 +80,10 @@ The build generates WebGL 2 shaders and their TypeScript indexes in each package
 `compiledShaders/` directory. Run `pnpm precompile` to regenerate them without
 bundling, or `pnpm watch` to update them as you edit shader sources.
 
+To generate declarations and any required shaders, run `pnpm b:types` for the
+workspace or `pnpm --filter @galacean/engine-toolkit-gizmo... b:types` for
+Gizmo and its workspace dependencies.
+
 ## Links
 
 - [Official Site](https://oasisengine.cn)

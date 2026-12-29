@@ -19,7 +19,7 @@
     "lint": "eslint packages/*/src --ext .ts",
     "watch": "rollup -cw -m inline",
     "b:types": "npm run precompile && npm run b:declarations",
-    "b:declarations": "pnpm -r --workspace-concurrency=1 --filter=./packages/* run b:types",
+    "b:declarations": "pnpm -r --workspace-concurrency=1 --filter=./packages/* exec tsc",
     "precompile": "pnpm -r --filter=./packages/* --if-present run precompile",
     "build": "rollup -c",
     "b:all": "npm run build && npm run b:declarations",
