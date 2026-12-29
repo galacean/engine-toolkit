@@ -25,6 +25,6 @@
     "types/**/*"
   ],
   "peerDependencies": {
-    "@galacean/engine": ">=2.0.0-0"
+    "@galacean/engine": ">=2.0.0-alpha.60"
   }
 }
