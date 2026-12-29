@@ -59,21 +59,13 @@ Make sure to read the [Contributing Guide](.github/HOW_TO_CONTRIBUTE.md) / [è´¡ç
 
 ## Build
 
-prerequisites:
-
-- [Node.js v15.0.0+](https://nodejs.org/en/) and NPM (Install Node.js By official website)
-- [PNPM](https://pnpm.io/) (Install Pnpm globally by `npm install -g pnpm`)
-
-First, you need to install the dependencies:
+Building from source requires [Node.js](https://nodejs.org/en/) `^20.19.0 || >=22.7.0`
+and [pnpm](https://pnpm.io/) 9.3.0. Shader precompilation relies on Node's
+automatic ES module detection, including when generating TypeScript declarations.
 
 ```sh
 pnpm install
-```
-
-Then, to build the source, using npm:
-
-```sh
-npm run b:all
+pnpm b:all
 ```
 
 The build generates WebGL 2 shaders and their TypeScript indexes in each package's

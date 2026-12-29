@@ -32,22 +32,7 @@ Make sure to read the [Contributing Guide](.github/HOW_TO_CONTRIBUTE.md) / [è´¡ç
 
 ## Build
 
-prerequisites:
-
-- [Node.js v15.0.0+](https://nodejs.org/en/) and NPM (Install Node.js By official website)
-- [PNPM](https://pnpm.io/) (Install Pnpm globally by `npm install -g pnpm`)
-
-First, you need to install the dependencies:
-
-```sh
-pnpm install
-```
-
-Then, to build the source, using npm:
-
-```sh
-npm run b:all
-```
+To build the Toolkit from source, follow the [workspace build instructions](https://github.com/galacean/engine-toolkit/tree/dev/2.0#build).
 
 ## Links
 

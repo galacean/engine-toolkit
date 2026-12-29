@@ -23,18 +23,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install pnpm
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '>=22.7.0'
+          registry-url: https://registry.npmjs.org/
+
+      - name: Install pnpm and dependencies
         uses: pnpm/action-setup@v4
         with:
           run_install: true
-
-      # after pnpm
-      - name: Use Node.js LTS
-        uses: actions/setup-node@v4
-        with:
-          node-version: '>=22.6.0'
-          registry-url: https://registry.npmjs.org/
-          cache: pnpm
 
       - name: Build
         run: pnpm b:all
