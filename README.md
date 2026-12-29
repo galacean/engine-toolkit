@@ -76,6 +76,10 @@ Then, to build the source, using npm:
 npm run b:all
 ```
 
+The build generates WebGL 2 shaders and their TypeScript indexes in each package's
+`compiledShaders/` directory. Run `pnpm precompile` to regenerate them without
+bundling, or `pnpm watch` to update them as you edit shader sources.
+
 ## Links
 
 - [Official Site](https://oasisengine.cn)
