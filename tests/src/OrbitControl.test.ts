@@ -25,11 +25,13 @@ describe("orbit control test", function () {
     expect(orbitControl.autoRotateSpeed).to.eq(Math.PI);
   });
 
-  function send(type: string, pointerId: number, clientX: number) {
-    const buttons = type === "down" || type === "move" ? 1 : 0;
-    canvasDOM.dispatchEvent(
-      new PointerEvent("pointer" + type, { pointerType: "touch", pointerId, clientX, buttons })
-    );
+  function send(
+    type: string,
+    pointerId: number,
+    clientX: number,
+    buttons = type === "down" || type === "move" ? 1 : 0
+  ) {
+    canvasDOM.dispatchEvent(new PointerEvent("pointer" + type, { pointerType: "touch", pointerId, clientX, buttons }));
   }
 
   it("ignores rounding noise when both fingers move together on a scaled canvas", () => {
@@ -47,6 +49,27 @@ describe("orbit control test", function () {
     send("move", 2, 82);
     engine.update();
     expect(cameraTransform.position.length()).to.be.lessThan(10);
+  });
+
+  it("keeps the last pinch movement and resets when a finger re-enters without a down", () => {
+    const { engine, cameraTransform } = orbitControl;
+    send("down", 1, 20);
+    send("down", 2, 120);
+    engine.update();
+    send("leave", 1, -10, 1);
+    engine.update();
+    const radius = cameraTransform.position.length();
+    expect(radius).to.be.lessThan(10);
+
+    // Both fingers move right by 30, but the returning finger has no previous position.
+    send("move", 1, 20);
+    send("move", 2, 150);
+    engine.update();
+    expect(cameraTransform.position.length()).to.be.closeTo(radius, 1e-5);
+
+    send("move", 2, 140);
+    engine.update();
+    expect(cameraTransform.position.length()).to.be.greaterThan(radius);
   });
 
   it("starts a new pinch when a finger is replaced between updates", () => {

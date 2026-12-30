@@ -1,4 +1,4 @@
-import { InputManager, MathUtil, PointerButton, Vector3 } from "@galacean/engine";
+import { InputManager, MathUtil, PointerButton, PointerPhase, Vector3 } from "@galacean/engine";
 import { OrbitControl } from "../OrbitControl";
 import { ControlHandlerType } from "../enums/ControlHandlerType";
 import { IControlInput } from "./IControlInput";
@@ -75,11 +75,11 @@ export class ControlPointer implements IControlInput {
           outDelta.y /= length;
         }
         break;
-      case DeltaType.Distance:
+      case DeltaType.Distance: {
+        const [a, b] = control.input.pointers;
         outDelta.set(0, 0, 0);
         if (this._lastUsefulFrameIndex === frameIndex - 1 && !control.input.isPointerDown(PointerButton.Primary)) {
           // Both distances must describe the current pair, even if a contact started with a move.
-          const [a, b] = control.input.pointers;
           const x = a.position.x - b.position.x;
           const y = a.position.y - b.position.y;
           const prevX = x - (a.deltaPosition.x - b.deltaPosition.x);
@@ -89,7 +89,13 @@ export class ControlPointer implements IControlInput {
           // The controls turn even a rounding error from scaled coordinates into a full zoom step.
           if (!MathUtil.equals(previous, current)) outDelta.y = previous - current;
         }
+        // Keep this frame's movement, but a pointer can re-enter on a move without a new down.
+        if (a.phase === PointerPhase.Leave || b.phase === PointerPhase.Leave) {
+          this._lastUsefulFrameIndex = -1;
+          return;
+        }
         break;
+      }
       default:
         break;
     }
