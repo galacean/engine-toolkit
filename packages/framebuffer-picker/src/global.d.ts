@@ -4,6 +4,6 @@ declare module "*.shader" {
 }
 
 declare module "*.shaderc" {
-  const value: object;
+  const value: Parameters<typeof import("@galacean/engine").Shader._createFromPrecompiled>[0];
   export default value;
 }

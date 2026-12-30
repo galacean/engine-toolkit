@@ -3,8 +3,8 @@
   "version": "2.0.0-alpha.2",
   "license": "MIT",
   "scripts": {
-    "b:types": "tsc",
-    "precompile": "shader-compiler-precompile src compiledShaders --clean --emit-index",
+    "b:types": "npm run precompile && tsc",
+    "precompile": "node ../../precompile.mjs",
     "lint:fix": "tslint --fix --project ./tsconfig.json"
   },
   "publishConfig": {
@@ -37,6 +37,6 @@
     "types/**/*"
   ],
   "peerDependencies": {
-    "@galacean/engine": ">=2.0.0-0"
+    "@galacean/engine": ">=2.0.0-alpha.60"
   }
 }

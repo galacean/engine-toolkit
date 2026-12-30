@@ -21,8 +21,8 @@ import {
 
 import { FramebufferPickerColorSource } from "../compiledShaders";
 
-// @ts-ignore
-const pickShader = Shader.find("framebuffer-picker-color") || Shader._createFromPrecompiled(FramebufferPickerColorSource);
+const pickShader =
+  Shader.find("framebuffer-picker-color") || Shader._createFromPrecompiled(FramebufferPickerColorSource);
 pickShader.subShaders.forEach((subShader: SubShader) => {
   subShader.passes.forEach((pass) => {
     pass.setTag("spriteDisableBatching", true);
@@ -101,7 +101,7 @@ export class FramebufferPicker extends Script {
         engine,
         size.x,
         size.y,
-        new Texture2D(engine, size.x, size.y, TextureFormat.R8G8B8A8, false, false)
+        new Texture2D(engine, size.x, size.y, TextureFormat.R8G8B8A8_UNorm, false, false)
       );
     }
   }

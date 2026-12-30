@@ -1,5 +1,6 @@
 import resolve from "@rollup/plugin-node-resolve";
 import { shaderCompiler } from "@galacean/engine-shader-compiler/bundler/rollup";
+import { precompileShaders } from "./precompile.mjs";
 import license from "rollup-plugin-license";
 import { binary2base64 } from "rollup-plugin-binary2base64";
 import commonjs from "@rollup/plugin-commonjs";
@@ -74,23 +75,13 @@ function hasShaderSource(pkgLocation) {
   return walk(srcDir).some((f) => f && f.endsWith(".shader"));
 }
 
-const shaderPlugins = pkgs
-  .filter((p) => hasShaderSource(p.location))
-  .map((p) =>
-    shaderCompiler({
-      filter: (id) => id.startsWith(p.location + path.sep) && /\.(shader|shaderc)$/.test(id),
-      precompile: {
-        input: path.join(p.location, "src"),
-        output: path.join(p.location, "compiledShaders"),
-        clean: true,
-        emitIndex: true
-      }
-    })
-  );
+for (const { location } of pkgs) {
+  if (hasShaderSource(location)) await precompileShaders(location, Boolean(process.env.ROLLUP_WATCH));
+}
 
 const plugins = [
   resolve({ extensions, preferBuiltins: true, mainFields }),
-  ...shaderPlugins,
+  shaderCompiler(),
   swc(
     defineRollupSwcOption({
       include: /\.[mc]?[jt]sx?$/,

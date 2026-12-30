@@ -57,7 +57,7 @@ export class Utils {
     greyMaterial.baseColor.set(0.21404114048223255, 0.21404114048223255, 0.21404114048223255, 1);
     this.greyMaterial = greyMaterial;
 
-    this.axisMesh = PrimitiveMesh.createCylinder(engine, 0.12, 0.12, this.axisLength);
+    this.axisMesh = PrimitiveMesh.createCylinder(engine, 0.12, this.axisLength);
 
     this.bgMesh = createCircleMesh(engine, this.radius, 144);
     this.endMesh = createCircleMesh(engine, this.endRadius - 0.2);

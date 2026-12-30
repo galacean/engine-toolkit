@@ -15,8 +15,8 @@
   },
   "bugs": "https://github.com/galacean/engine-toolkit/issues",
   "scripts": {
-    "b:types": "tsc",
-    "precompile": "shader-compiler-precompile src compiledShaders --clean --emit-index"
+    "b:types": "npm run precompile && tsc",
+    "precompile": "node ../../precompile.mjs"
   },
   "types": "types/src/index.d.ts",
   "files": [
@@ -24,6 +24,6 @@
     "types/**/*"
   ],
   "peerDependencies": {
-    "@galacean/engine": ">=2.0.0-0"
+    "@galacean/engine": ">=2.0.0-alpha.61"
   }
 }

@@ -3,6 +3,9 @@
   "version": "2.0.0-alpha.0",
   "packageManager": "pnpm@9.3.0",
   "private": true,
+  "engines": {
+    "node": "^20.19.0 || >=22.7.0"
+  },
   "workspaces": [
     "packages/*"
   ],
@@ -15,17 +18,19 @@
     "test": "cross-env TS_NODE_PROJECT=tsconfig.tests.json floss --path tests -r ts-node/register",
     "test-debug": "cross-env TS_NODE_PROJECT=tsconfig.tests.json floss --path tests -r ts-node/register --debug",
     "test-cov": "cross-env TS_NODE_PROJECT=tsconfig.tests.json nyc --reporter=lcov floss --path tests -r ts-node/register",
-    "ci": "pnpm install && npm run build && npm run b:types && npm run test-cov",
+    "ci": "pnpm install && pnpm b:all && npm run test-cov",
     "lint": "eslint packages/*/src --ext .ts",
     "watch": "rollup -cw -m inline",
-    "b:types": "pnpm -r --workspace-concurrency=1 --filter=./packages/* run b:types",
+    "b:types": "npm run precompile && npm run b:declarations",
+    "b:declarations": "pnpm -r --workspace-concurrency=1 --filter=./packages/* exec tsc",
     "precompile": "pnpm -r --filter=./packages/* --if-present run precompile",
-    "build": "npm run precompile && rollup -c",
-    "b:all": "npm run precompile && pnpm run b:types && cross-env BUILD_TYPE=ALL rollup -c",
+    "build": "rollup -c",
+    "b:all": "npm run build && npm run b:declarations",
     "clean": "pnpm -r exec rm -rf dist && pnpm -r exec rm -rf types",
     "release": "bumpp -r"
   },
   "devDependencies": {
+    "@galacean/engine-shader": "2.0.0-alpha.68",
     "@galacean/engine-shader-compiler": "2.0.0-alpha.33",
     "@commitlint/cli": "^11.0.0",
     "@commitlint/config-conventional": "^11.0.0",

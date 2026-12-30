@@ -177,12 +177,12 @@ export class Utils {
     );
     Utils.invisibleMaterialRect = this._createPlainColorMaterial(engine, State.rect, 0, 0, 0, 0);
 
-    Utils.lineMesh = PrimitiveMesh.createCylinder(engine, 0.02, 0.02, 1.5);
-    Utils.lineMeshShort = PrimitiveMesh.createCylinder(engine, 0.02, 0.02, 1.3);
+    Utils.lineMesh = PrimitiveMesh.createCylinder(engine, 0.02, 1.5);
+    Utils.lineMeshShort = PrimitiveMesh.createCylinder(engine, 0.02, 1.3);
     Utils.axisArrowMesh = PrimitiveMesh.createCone(engine, 0.08, 0.07323895587840543);
     Utils.axisPlaneMesh = PrimitiveMesh.createPlane(engine, 0.35, 0.35);
     Utils.axisCubeMesh = PrimitiveMesh.createCuboid(engine, 0.32, 0.32, 0.32);
-    Utils.axisSphereMesh = PrimitiveMesh.createSphere(engine, 1.8, 48);
+    Utils.axisSphereMesh = PrimitiveMesh.createSphere(engine, 1.8, { subdivisionLevel: 4 });
     Utils.axisEndCubeMesh = PrimitiveMesh.createCuboid(engine, 0.25, 0.25, 0.25);
     Utils.axisXTorusMesh = GizmoMesh.createCircleTube(engine, Math.PI, 1.6, 0.02);
     Utils.axisYTorusMesh = GizmoMesh.createCircleTube(engine, Math.PI, 1.6, 0.02);
@@ -190,7 +190,7 @@ export class Utils {
 
     Utils.axisXYZTorusMesh = GizmoMesh.createCircleTube(engine, 2 * Math.PI, 1.8, 0.02);
 
-    Utils.axisHelperLineMesh = PrimitiveMesh.createCylinder(engine, 0.15, 0.15, 1.75);
+    Utils.axisHelperLineMesh = PrimitiveMesh.createCylinder(engine, 0.15, 1.75);
     Utils.axisHelperPlaneMesh = PrimitiveMesh.createPlane(engine, 0.75, 0.75);
     Utils.axisHelpertorusMesh = GizmoMesh.createCircleTube(engine, Math.PI, 1.6, 0.24);
 

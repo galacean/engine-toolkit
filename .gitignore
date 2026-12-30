@@ -5,6 +5,7 @@ tmp
 .idea
 /node_modules
 /packages/*/node_modules
+/packages/*/compiledShaders/
 /packages/*/types
 /packages/*/doc
 /tests/node_modules
